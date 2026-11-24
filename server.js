@@ -15,11 +15,12 @@ const MAX_NAME_LENGTH = 40;
 const MAX_ROOM_SIZE = Number(process.env.MAX_ROOM_SIZE) || 30;
 
 const { LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET } = process.env;
-if (!LIVEKIT_URL || !LIVEKIT_API_KEY || !LIVEKIT_API_SECRET) {
+const livekitConfigured = Boolean(LIVEKIT_URL && LIVEKIT_API_KEY && LIVEKIT_API_SECRET);
+if (!livekitConfigured) {
   console.warn('LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET faltando: ninguém consegue entrar numa sala.');
 }
 // a API REST do LiveKit usa https no mesmo host do wss
-const roomService = LIVEKIT_URL
+const roomService = livekitConfigured
   ? new RoomServiceClient(LIVEKIT_URL.replace(/^ws/, 'http'), LIVEKIT_API_KEY, LIVEKIT_API_SECRET)
   : null;
 
@@ -66,14 +67,21 @@ app.post('/api/livekit-token', rateLimit({ windowMs: 60_000, max: 30 }), async (
     return res.status(403).json({ message: `Sala cheia (máx. ${MAX_ROOM_SIZE} pessoas).` });
   }
 
-  const identity = crypto.randomUUID();
-  const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {
-    identity,
-    name: sanitizeName(name),
-    ttl: '6h',
-  });
-  token.addGrant({ room: roomId, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true });
-  res.json({ url: LIVEKIT_URL, token: await token.toJwt(), identity });
+  // Express 4 não captura erro de handler async: sem esse try, uma falha aqui
+  // derruba o processo inteiro em vez de só essa requisição.
+  try {
+    const identity = crypto.randomUUID();
+    const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {
+      identity,
+      name: sanitizeName(name),
+      ttl: '6h',
+    });
+    token.addGrant({ room: roomId, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true });
+    res.json({ url: LIVEKIT_URL, token: await token.toJwt(), identity });
+  } catch (e) {
+    console.error('Falha ao gerar token do LiveKit:', e);
+    res.status(500).json({ message: 'Não deu pra entrar na sala agora. Tenta de novo.' });
+  }
 });
 
 // Socket.io fica só com o que não é mídia: chat, reações e apontador.
