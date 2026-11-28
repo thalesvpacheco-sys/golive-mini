@@ -15,6 +15,7 @@ import { initShortcuts } from './shortcuts.js';
 import { initLayout, videoContentRect } from './layout.js';
 import { initPopout, togglePopout } from './popout.js';
 import { togglePanel, setPanel, isPanelOpen, resetPanels } from './panels.js';
+import { initTranscript } from './transcript.js';
 
 mountAnimatedGradientBackground(dom.joinSection);
 
@@ -98,6 +99,7 @@ setInterval(() => {
 
 initPopovers();
 initShortcuts();
+initTranscript();
 initUserMenu();
 
 // espera a detecção de idioma (IP -> pt/en) antes de "abrir a loja" — assim

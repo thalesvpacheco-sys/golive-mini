@@ -57,6 +57,8 @@ export const dom = {
   chatMessages: document.getElementById('chat-messages'),
   chatForm: document.getElementById('chat-form'),
   chatInput: document.getElementById('chat-input'),
+  transcriptBtn: document.getElementById('transcript-btn'),
+  transcriptDownloadBtn: document.getElementById('transcript-download-btn'),
 };
 
 export const state = {

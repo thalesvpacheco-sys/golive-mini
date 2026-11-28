@@ -14,6 +14,7 @@ import { screenShareEnded, resetScreenShare } from './screen-share.js';
 import { closeUserMenuFor } from './user-menu.js';
 import { closePopovers } from './popovers.js';
 import { closePopout } from './popout.js';
+import { bindTranscriptSocket, resetTranscript } from './transcript.js';
 
 const { Room, RoomEvent, Track, VideoPresets, ConnectionQuality } = window.LivekitClient;
 
@@ -238,6 +239,7 @@ async function joinRoom() {
   setConnectionState('ok');
   startNetworkMonitor();
 
+  bindTranscriptSocket(); // antes do join: o servidor responde se a sala já está transcrevendo
   joinSocketRoom();
 
   state.socket.on('reaction', ({ peerId: fromId, emoji }) => {
@@ -268,6 +270,7 @@ async function joinRoom() {
 
 function leaveRoom() {
   closePopout(); // o palco volta pra página antes de tudo ser desmontado
+  resetTranscript(); // ainda com roomId: baixa o .txt se teve fala
   state.roomId = '';
   resetScreenShare();
   const room = state.room;

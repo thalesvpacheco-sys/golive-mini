@@ -211,9 +211,18 @@
   <aside id="chat-panel" class="bento-panel">
     <div class="panel-header">
       <h2><span data-i18n="chat.title">Chat</span></h2>
+      <!-- transcrição da chamada (ver transcript.js): liga pra sala toda e baixa o .txt -->
+      <div class="panel-actions">
+      <button id="transcript-btn" class="panel-close panel-action" aria-pressed="false" title="Transcrever chamada" aria-label="Transcrever chamada" data-i18n-title="transcript.toggle" data-i18n-aria="transcript.toggle">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 11h4"/><path d="M13 11h4"/><path d="M7 15h10"/></svg>
+      </button>
+      <button id="transcript-download-btn" class="panel-close panel-action" disabled title="Baixar transcrição (.txt)" aria-label="Baixar transcrição" data-i18n-title="transcript.download" data-i18n-aria="transcript.download">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg>
+      </button>
       <button id="chat-close" class="panel-close" aria-label="Fechar chat" data-i18n-aria="chat.close">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>
       </button>
+      </div>
     </div>
     <ul id="chat-messages" aria-live="polite"></ul>
     <form id="chat-form">

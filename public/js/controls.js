@@ -5,6 +5,7 @@ import { dom, state } from './state.js';
 import { updateTile, renderParticipantsList, initialOf } from './participants.js';
 import { screenPointToStage, requestLayout } from './layout.js';
 import { t } from './i18n.js';
+import { syncTranscription } from './transcript.js';
 
 // Mic e câmera são independentes: ligar/desligar um nunca mexe no outro.
 // Ligar pela primeira vez pede a permissão do navegador (o LiveKit publica a
@@ -40,6 +41,7 @@ export async function toggleMic() {
   const local = state.participants.get('local');
   if (local) { local.mic = next; updateTile(local); }
   renderParticipantsList();
+  syncTranscription(); // mic mudo não é transcrito
 }
 
 export async function toggleCamera() {

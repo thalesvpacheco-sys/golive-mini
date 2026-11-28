@@ -460,6 +460,18 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .panel-close:hover { background: var(--overlay-1); color: var(--text); }
 .panel-close .icon { width: 14px; height: 14px; }
 
+/* botões extras no cabeçalho do chat (transcrição) — mesmo formato do fechar */
+.panel-actions { display: flex; align-items: center; gap: 2px; }
+.panel-action:disabled { opacity: .35; cursor: default; background: transparent; }
+.panel-action.is-on { color: var(--danger); }
+/* aviso pra sala inteira de que a chamada está sendo transcrita */
+#call-timer.transcribing::before {
+  content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px;
+  border-radius: 50%; background: var(--danger); vertical-align: middle;
+  animation: transcript-pulse 1.6s ease-in-out infinite;
+}
+@keyframes transcript-pulse { 50% { opacity: .35; } }
+
 #participants-list {
   list-style: none; margin: 0; padding: var(--space-1);
   display: flex; flex-direction: column; gap: 1px;

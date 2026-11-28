@@ -84,7 +84,9 @@ app.post('/api/livekit-token', rateLimit({ windowMs: 60_000, max: 30 }), async (
   }
 });
 
-// Socket.io fica só com o que não é mídia: chat, reações e apontador.
+const transcribingRooms = new Set(); // salas com a transcrição ligada
+
+// Socket.io fica só com o que não é mídia: chat, reações, apontador e transcrição.
 // Quem entra/sai e o estado de mic/câmera/tela vêm do próprio LiveKit.
 io.on('connection', (socket) => {
   socket.on('join-room', ({ roomId, peerId, name } = {}) => {
@@ -93,6 +95,7 @@ io.on('connection', (socket) => {
     socket.data.peerId = peerId.slice(0, 64);
     socket.data.name = sanitizeName(name);
     socket.join(roomId);
+    if (transcribingRooms.has(roomId)) socket.emit('transcript-state', { on: true });
   });
 
   // reacao rapida (emoji flutuante) — limitada a um conjunto fixo pra evitar spam de texto arbitrário
@@ -123,6 +126,32 @@ io.on('connection', (socket) => {
     const trimmed = text.trim().slice(0, MAX_CHAT_LENGTH);
     if (!trimmed) return;
     socket.to(roomId).emit('chat-message', { peerId, name: socket.data.name, text: trimmed });
+  });
+
+  // transcrição: cada navegador transcreve o PRÓPRIO microfone (Web Speech
+  // API) e manda o texto pra cá; o servidor só repassa com o nome de quem
+  // falou. Guarda apenas se a sala está transcrevendo (pra quem entra depois
+  // já começar ligado), nunca o texto.
+  socket.on('transcript-toggle', ({ on } = {}) => {
+    const { roomId } = socket.data || {};
+    if (!roomId) return;
+    if (on) transcribingRooms.add(roomId); else transcribingRooms.delete(roomId);
+    io.to(roomId).emit('transcript-state', { on: Boolean(on), by: socket.data.name });
+  });
+
+  const MAX_TRANSCRIPT_LENGTH = 2000;
+  socket.on('transcript-line', ({ text } = {}) => {
+    const { roomId, peerId } = socket.data || {};
+    if (!roomId || !transcribingRooms.has(roomId) || typeof text !== 'string') return;
+    const trimmed = text.trim().slice(0, MAX_TRANSCRIPT_LENGTH);
+    if (!trimmed) return;
+    socket.to(roomId).emit('transcript-line', { peerId, name: socket.data.name, text: trimmed });
+  });
+
+  // sala vazia: esquece que estava transcrevendo
+  socket.on('disconnect', () => {
+    const { roomId } = socket.data || {};
+    if (roomId && !io.sockets.adapter.rooms.get(roomId)) transcribingRooms.delete(roomId);
   });
 });
 

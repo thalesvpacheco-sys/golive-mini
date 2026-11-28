@@ -106,6 +106,20 @@ const STRINGS = {
   'chat.placeholder': { pt: 'Digite uma mensagem', en: 'Type a message' },
   'chat.send': { pt: 'Enviar', en: 'Send' },
 
+  'transcript.toggle': { pt: 'Transcrever chamada', en: 'Transcribe call' },
+  'transcript.download': { pt: 'Baixar transcrição (.txt)', en: 'Download transcript (.txt)' },
+  'transcript.startedBy': { pt: '{name} ligou a transcrição da chamada', en: '{name} started transcribing the call' },
+  'transcript.stoppedBy': { pt: '{name} desligou a transcrição', en: '{name} stopped the transcript' },
+  'transcript.unsupported': {
+    pt: 'Seu navegador não transcreve voz: o que você falar não vai entrar na transcrição. Use Chrome ou Edge.',
+    en: "Your browser can't transcribe speech: what you say won't be in the transcript. Use Chrome or Edge.",
+  },
+  'transcript.denied': { pt: 'Sem permissão de microfone pra transcrição.', en: 'No microphone permission for transcription.' },
+  'transcript.empty': { pt: 'Ainda não tem nada transcrito.', en: 'Nothing transcribed yet.' },
+  'transcript.header': { pt: 'Transcrição da chamada — sala {room} — {date}', en: 'Call transcript — room {room} — {date}' },
+  'transcript.markerOn': { pt: 'transcrição ligada', en: 'transcript started' },
+  'transcript.markerOff': { pt: 'transcrição desligada', en: 'transcript stopped' },
+
   'toast.joined': { pt: '{name} entrou na sala', en: '{name} joined the room' },
   'toast.left': { pt: '{name} saiu da sala', en: '{name} left the room' },
 
