@@ -10,7 +10,7 @@
 
 import { dom, state } from './state.js';
 import { showToast } from './controls.js';
-import { t, lang } from './i18n.js';
+import { t, lang, ready as i18nReady } from './i18n.js';
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -27,9 +27,55 @@ function shouldRun() {
   return tr.on && state.micEnabled && Boolean(SpeechRecognition) && !tr.denied && Boolean(state.roomId);
 }
 
-function addLine(name, text) {
-  tr.lines.push({ at: new Date(), name, text });
+const pad = (n) => String(n).padStart(2, '0');
+const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+// painel ao vivo: mostra exatamente o que vai pro .txt (só frases finais)
+function renderLine(line) {
+  const list = dom.transcriptLines;
+  // só rola pro fim se a pessoa já estava lá embaixo (deixa ler o que passou)
+  const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+  const li = document.createElement('li');
+  if (line.marker) {
+    li.className = 'transcript-marker';
+    li.textContent = `${line.marker} · ${hhmm(line.at)}`;
+  } else {
+    li.className = 'transcript-line' + (line.own ? ' own' : '');
+    for (const [cls, txt] of [['tl-time', hhmm(line.at)], ['tl-name', line.name], ['tl-text', line.text]]) {
+      const span = document.createElement('span');
+      span.className = cls;
+      span.textContent = txt;
+      li.appendChild(span);
+    }
+  }
+  list.appendChild(li);
+  if (atBottom) list.scrollTop = list.scrollHeight;
+}
+
+function pushLine(line) {
+  tr.lines.push(line);
+  renderLine(line);
+}
+
+function addLine(name, text, own = false) {
+  pushLine({ at: new Date(), name, text, own });
   dom.transcriptDownloadBtn.disabled = false;
+}
+
+export function isTranscriptView() {
+  return dom.chatPanel.dataset.view === 'transcript';
+}
+
+export function setPanelView(view) {
+  dom.chatPanel.dataset.view = view;
+  dom.chatPanel.querySelectorAll('.panel-tab').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.view === view));
+  });
+  if (view === 'chat') {
+    // mensagens que chegaram enquanto a aba de transcrição estava na frente
+    state.unreadChat = 0;
+    dom.chatBadge.hidden = true;
+  }
 }
 
 function createRecognition() {
@@ -44,7 +90,7 @@ function createRecognition() {
       if (!result.isFinal) continue;
       const text = result[0].transcript.trim();
       if (!text) continue;
-      addLine(state.myName, text);
+      addLine(state.myName, text, true);
       state.socket.emit('transcript-line', { text });
     }
   };
@@ -94,13 +140,10 @@ function setOn(on, by) {
     tr.warnedUnsupported = true;
     showToast(t('transcript.unsupported'), { holdMs: 7000 });
   }
-  if (on) tr.lines.push({ at: new Date(), marker: t('transcript.markerOn') });
-  else if (tr.lines.length) tr.lines.push({ at: new Date(), marker: t('transcript.markerOff') });
+  if (on) pushLine({ at: new Date(), marker: t('transcript.markerOn') });
+  else if (tr.lines.length) pushLine({ at: new Date(), marker: t('transcript.markerOff') });
   syncTranscription();
 }
-
-const pad = (n) => String(n).padStart(2, '0');
-const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 const hasSpeech = () => tr.lines.some((l) => !l.marker);
 
@@ -122,7 +165,15 @@ function downloadTranscript() {
 }
 
 export function initTranscript() {
-  dom.transcriptBtn.onclick = () => state.socket.emit('transcript-toggle', { on: !tr.on });
+  dom.transcriptBtn.onclick = () => {
+    // quem liga já vê a aba da transcrição
+    if (!tr.on) setPanelView('transcript');
+    state.socket.emit('transcript-toggle', { on: !tr.on });
+  };
+  dom.chatPanel.querySelectorAll('.panel-tab').forEach((b) => {
+    b.onclick = () => setPanelView(b.dataset.view);
+  });
+  i18nReady.then(() => { dom.transcriptLines.dataset.empty = t('transcript.emptyHint'); });
   dom.transcriptDownloadBtn.onclick = downloadTranscript;
   // fechar a aba com transcrição não baixada: o navegador pergunta antes
   window.addEventListener('beforeunload', (e) => {
@@ -149,6 +200,8 @@ export function resetTranscript() {
   tr.on = false;
   syncTranscription(); // para o reconhecimento
   tr.lines = [];
+  dom.transcriptLines.innerHTML = '';
+  setPanelView('chat');
   tr.denied = false;
   dom.transcriptBtn.classList.remove('is-on');
   dom.transcriptBtn.setAttribute('aria-pressed', 'false');

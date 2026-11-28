@@ -106,7 +106,12 @@ const STRINGS = {
   'chat.placeholder': { pt: 'Digite uma mensagem', en: 'Type a message' },
   'chat.send': { pt: 'Enviar', en: 'Send' },
 
-  'transcript.toggle': { pt: 'Transcrever chamada', en: 'Transcribe call' },
+  'transcript.tab': { pt: 'Transcrição', en: 'Transcript' },
+  'transcript.emptyHint': {
+    pt: 'Nada transcrito ainda. Clique no ícone de legenda aqui em cima pra ligar a transcrição da sala.',
+    en: 'Nothing transcribed yet. Click the captions icon above to start transcribing the room.',
+  },
+  'transcript.toggle':{ pt: 'Transcrever chamada', en: 'Transcribe call' },
   'transcript.download': { pt: 'Baixar transcrição (.txt)', en: 'Download transcript (.txt)' },
   'transcript.startedBy': { pt: '{name} ligou a transcrição da chamada', en: '{name} started transcribing the call' },
   'transcript.stoppedBy': { pt: '{name} desligou a transcrição', en: '{name} stopped the transcript' },

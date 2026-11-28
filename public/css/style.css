@@ -472,6 +472,44 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 }
 @keyframes transcript-pulse { 50% { opacity: .35; } }
 
+/* abas Chat | Transcrição no lugar do título do painel */
+.panel-tabs { min-width: 0; overflow: hidden; }
+.panel-tab {
+  min-height: 0; padding: 4px 2px; background: none; border: none;
+  font: inherit; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--faint); cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color .15s var(--ease), border-color .15s var(--ease);
+}
+.panel-tab:hover { color: var(--text); }
+.panel-tab[aria-pressed="true"] { color: var(--text); border-bottom-color: var(--accent); }
+
+#chat-panel[data-view="transcript"] #chat-messages,
+#chat-panel[data-view="transcript"] #chat-form,
+#chat-panel[data-view="chat"] #transcript-lines { display: none; }
+
+#transcript-lines {
+  list-style: none; margin: 0; padding: var(--space-3);
+  display: flex; flex-direction: column; gap: var(--space-2);
+  overflow-y: auto; flex: 1;
+  font-size: 13px; line-height: 1.5; word-break: break-word;
+}
+#transcript-lines:empty::before {
+  content: attr(data-empty);
+  margin: auto; max-width: 30ch; text-align: center;
+  color: var(--faint); font-size: 12px;
+}
+.transcript-line .tl-time {
+  font-family: var(--font-mono); font-size: 10px; color: var(--faint); margin-right: 6px;
+}
+.transcript-line .tl-name { font-weight: 600; color: var(--text); }
+.transcript-line .tl-name::after { content: ': '; }
+.transcript-line.own .tl-name { color: var(--accent); }
+.transcript-marker {
+  align-self: center; color: var(--faint); font-size: 11px;
+  letter-spacing: .04em; text-transform: uppercase;
+}
+
 #participants-list {
   list-style: none; margin: 0; padding: var(--space-1);
   display: flex; flex-direction: column; gap: 1px;

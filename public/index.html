@@ -208,9 +208,13 @@
     <button id="stage-dock-btn" class="btn-secondary" data-i18n="stage.dock">Trazer de volta</button>
   </div>
 
-  <aside id="chat-panel" class="bento-panel">
+  <!-- data-view: "chat" ou "transcript" — o CSS mostra uma lista ou a outra -->
+  <aside id="chat-panel" class="bento-panel" data-view="chat">
     <div class="panel-header">
-      <h2><span data-i18n="chat.title">Chat</span></h2>
+      <h2 class="panel-tabs">
+        <button type="button" class="panel-tab" data-view="chat" aria-pressed="true" data-i18n="chat.title">Chat</button>
+        <button type="button" class="panel-tab" data-view="transcript" aria-pressed="false" data-i18n="transcript.tab">Transcrição</button>
+      </h2>
       <!-- transcrição da chamada (ver transcript.js): liga pra sala toda e baixa o .txt -->
       <div class="panel-actions">
       <button id="transcript-btn" class="panel-close panel-action" aria-pressed="false" title="Transcrever chamada" aria-label="Transcrever chamada" data-i18n-title="transcript.toggle" data-i18n-aria="transcript.toggle">
@@ -225,6 +229,7 @@
       </div>
     </div>
     <ul id="chat-messages" aria-live="polite"></ul>
+    <ol id="transcript-lines"></ol>
     <form id="chat-form">
       <input id="chat-input" type="text" maxlength="500" data-i18n-placeholder="chat.placeholder" placeholder="Digite uma mensagem" autocomplete="off" />
       <button id="chat-send" type="submit" aria-label="Enviar" data-i18n-aria="chat.send">

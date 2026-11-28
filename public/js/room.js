@@ -14,7 +14,7 @@ import { screenShareEnded, resetScreenShare } from './screen-share.js';
 import { closeUserMenuFor } from './user-menu.js';
 import { closePopovers } from './popovers.js';
 import { closePopout } from './popout.js';
-import { bindTranscriptSocket, resetTranscript } from './transcript.js';
+import { bindTranscriptSocket, resetTranscript, isTranscriptView } from './transcript.js';
 
 const { Room, RoomEvent, Track, VideoPresets, ConnectionQuality } = window.LivekitClient;
 
@@ -261,7 +261,7 @@ async function joinRoom() {
   // acende a bolinha vermelha no ícone em vez de deixar passar batido.
   state.socket.on('chat-message', ({ peerId: fromId, name, text }) => {
     appendChatMessage({ name: name || state.participants.get(fromId)?.name, text, own: false });
-    if (!isPanelOpen('chat')) {
+    if (!isPanelOpen('chat') || isTranscriptView()) {
       state.unreadChat += 1;
       dom.chatBadge.hidden = false;
     }
