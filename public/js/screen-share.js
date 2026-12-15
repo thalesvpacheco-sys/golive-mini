@@ -33,8 +33,14 @@ export async function toggleScreenShare() {
         // Filtros de voz desligados: em música e filme eles cortam grave e
         // fazem o volume "respirar". systemAudio:'include' deixa o Chrome
         // oferecer o som da tela inteira no Windows, não só o de uma aba.
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        // restrictOwnAudio: o som do sistema inclui o que ESTA aba toca (a voz
+        // e a tela dos outros); sem tirar isso, cada um ouve a si mesmo de
+        // volta pela tela de quem compartilhou. Navegador sem suporte ignora.
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, restrictOwnAudio: true },
         systemAudio: 'include',
+        // Compartilhar a própria aba da sala dá espelho infinito e devolve o
+        // som da chamada pra ela; o Chrome tira essa aba da lista.
+        selfBrowserSurface: 'exclude',
         resolution: { width: preset.width.ideal, height: preset.height.ideal, frameRate: preset.frameRate.ideal },
         contentHint: 'motion',
       },
