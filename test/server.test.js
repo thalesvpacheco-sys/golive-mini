@@ -1,0 +1,136 @@
+// Testes do servidor: token + passe do chat, quem pode entrar no Socket.io e a
+// transcrição sobrevivendo a um reinício. Sobe o server.js de verdade numa
+// porta própria, com chaves falsas do LiveKit (o token sai mesmo sem o
+// LiveKit no ar; só a contagem de gente na sala que não é testada).
+// Rodar: npm test
+
+const { test, before, after } = require('node:test');
+const assert = require('node:assert');
+const { spawn } = require('node:child_process');
+const path = require('node:path');
+const { io } = require('socket.io-client');
+
+const PORT = 3990 + Math.floor(Math.random() * 9);
+const URL = `http://localhost:${PORT}`;
+const ENV = { ...process.env, PORT: String(PORT), LIVEKIT_URL: 'ws://127.0.0.1:1', LIVEKIT_API_KEY: 'k', LIVEKIT_API_SECRET: 'segredo-de-teste' };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let server;
+const sockets = [];
+
+async function startServer() {
+  server = spawn(process.execPath, ['server.js'], { cwd: path.join(__dirname, '..'), env: ENV, stdio: 'ignore' });
+  for (let i = 0; i < 50; i++) {
+    try { await fetch(URL); return; } catch (e) { await wait(100); }
+  }
+  throw new Error('servidor não subiu');
+}
+
+function stopServer() {
+  return new Promise((resolve) => {
+    server.once('exit', resolve);
+    server.kill('SIGTERM');
+  });
+}
+
+async function token(roomId, name) {
+  const res = await fetch(`${URL}/api/livekit-token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ roomId, name }),
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+const decode = (jwtOrTicket) => JSON.parse(Buffer.from(jwtOrTicket.split('.')[jwtOrTicket.split('.').length === 3 ? 1 : 0], 'base64url'));
+
+// cliente que (re)entra na sala a cada conexão, como o room.js faz
+function client(ticket, memory = { transcribing: false }) {
+  const events = [];
+  const s = io(URL, { reconnectionDelay: 100, reconnectionDelayMax: 200 });
+  ['transcript-state', 'transcript-line', 'chat-message'].forEach((ev) => s.on(ev, (d) => events.push([ev, d])));
+  s.on('connect', () => s.emit('join-room', { ticket, transcribing: memory.transcribing }));
+  sockets.push(s);
+  return { s, events, memory };
+}
+
+const last = (events, name) => events.filter(([e]) => e === name).at(-1)?.[1];
+
+before(startServer);
+after(async () => {
+  sockets.forEach((s) => s.close());
+  if (server.exitCode === null) await stopServer();
+});
+
+test('token traz passe do chat e permissão pra publicar atributos', async () => {
+  const { status, body } = await token('reuniao', 'Ana');
+  assert.equal(status, 200);
+  assert.match(body.ticket, /^[\w-]+\.[\w-]+$/);
+  const grant = decode(body.token).video;
+  assert.equal(grant.room, 'reuniao');
+  assert.equal(grant.canUpdateOwnMetadata, true);
+});
+
+test('ID da sala não diferencia maiúscula', async () => {
+  const { body } = await token('ReUNIAO', 'Ana');
+  assert.equal(decode(body.ticket).roomId, 'reuniao');
+});
+
+test('sala inválida é recusada', async () => {
+  const { status, body } = await token('sala com espaço', 'Ana');
+  assert.equal(status, 400);
+  assert.equal(body.message, 'Sala inválida.');
+});
+
+test('chat: nome vem do servidor e quem não tem passe não lê nem manda', async () => {
+  const a = client((await token('chat1', 'Ana')).body.ticket);
+  const b = client((await token('chat1', 'Beto')).body.ticket);
+  const real = (await token('chat1', 'Ana')).body.ticket;
+  const forged = client(real.split('.')[0] + '.' + 'x'.repeat(43));
+  const old = io(URL); // formato antigo, sem passe
+  sockets.push(old);
+  const oldGot = [];
+  old.on('chat-message', (d) => oldGot.push(d));
+  old.on('connect', () => old.emit('join-room', { roomId: 'chat1', peerId: 'p', name: 'Ana' }));
+  await wait(400);
+
+  a.s.emit('chat-message', { text: 'oi', name: 'Chefe' });
+  forged.s.emit('chat-message', { text: 'invasor' });
+  old.emit('chat-message', { text: 'invasor 2' });
+  await wait(300);
+
+  const chats = b.events.filter(([e]) => e === 'chat-message').map(([, d]) => d);
+  assert.deepEqual(chats.map((c) => [c.name, c.text]), [['Ana', 'oi']]);
+  assert.equal(forged.events.length, 0);
+  assert.equal(oldGot.length, 0);
+});
+
+test('transcrição continua depois de um reinício e estado velho não religa a sala', async () => {
+  const ma = { transcribing: false };
+  const mb = { transcribing: false };
+  const a = client((await token('ata', 'Ana')).body.ticket, ma);
+  const b = client((await token('ata', 'Beto')).body.ticket, mb);
+  await wait(300);
+  assert.equal(last(a.events, 'transcript-state').on, false);
+
+  a.s.emit('transcript-toggle', { on: true });
+  ma.transcribing = mb.transcribing = true;
+  await wait(200);
+
+  await stopServer(); // deploy no meio da chamada
+  await startServer();
+  await wait(800); // os clientes reconectam sozinhos
+
+  b.s.emit('transcript-line', { text: 'depois do deploy' });
+  await wait(300);
+  const line = last(a.events, 'transcript-line');
+  assert.deepEqual([line?.name, line?.text], ['Beto', 'depois do deploy']);
+
+  a.s.emit('transcript-toggle', { on: false });
+  ma.transcribing = mb.transcribing = false;
+  await wait(200);
+  const c = client((await token('ata', 'Caio')).body.ticket, { transcribing: true }); // voltou com estado velho
+  await wait(300);
+  assert.equal(last(c.events, 'transcript-state').on, false);
+  assert.equal(last(a.events, 'transcript-state').on, false);
+});
