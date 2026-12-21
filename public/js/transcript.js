@@ -20,11 +20,35 @@ const tr = {
   recognition: null,
   running: false,
   denied: false,
+  failed: false, // o navegador tem a API mas ela não funciona (ex: Brave → erro 'network')
+  networkErrors: 0, // erros 'network' seguidos, sem nenhuma frase no meio
+  lastAta: null, // último status publicado pros outros (evita reenviar igual)
   warnedUnsupported: false,
+  savedCount: 0, // quantas falas já estavam no último .txt baixado
 };
 
+export const isTranscribing = () => tr.on;
+
 function shouldRun() {
-  return tr.on && state.micEnabled && Boolean(SpeechRecognition) && !tr.denied && Boolean(state.roomId);
+  return tr.on && state.micEnabled && Boolean(SpeechRecognition) && !tr.denied && !tr.failed && Boolean(state.roomId);
+}
+
+// Status da MINHA transcrição pra sala ver na lista de participantes:
+// 'on' = minha fala está entrando na ata; 'fail' = o navegador não transcreve
+// (fala some da ata sem ninguém perceber — é isso que o selinho denuncia);
+// '' = transcrição desligada ou mic mudo (não tem o que transcrever).
+function ataStatus() {
+  if (!tr.on) return '';
+  if (!SpeechRecognition || tr.denied || tr.failed) return 'fail';
+  return state.micEnabled ? 'on' : '';
+}
+
+function publishAtaStatus() {
+  dom.appEl.dataset.ata = tr.on ? 'on' : 'off';
+  const status = ataStatus();
+  if (status === tr.lastAta || !state.room) return;
+  tr.lastAta = status;
+  state.room.localParticipant.setAttributes({ ata: status }).catch(() => { tr.lastAta = null; });
 }
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -40,8 +64,10 @@ function renderLine(line) {
     li.className = 'transcript-marker';
     li.textContent = `${line.marker} · ${hhmm(line.at)}`;
   } else {
-    li.className = 'transcript-line' + (line.own ? ' own' : '');
-    for (const [cls, txt] of [['tl-time', hhmm(line.at)], ['tl-name', line.name], ['tl-text', line.text]]) {
+    li.className = 'transcript-line' + (line.own ? ' own' : '') + (line.chat ? ' chat' : '');
+    const parts = [['tl-time', hhmm(line.at)], ['tl-name', line.name], ['tl-text', line.text]];
+    if (line.chat) parts.splice(1, 0, ['tl-tag', t('transcript.chatTag')]);
+    for (const [cls, txt] of parts) {
       const span = document.createElement('span');
       span.className = cls;
       span.textContent = txt;
@@ -57,9 +83,15 @@ function pushLine(line) {
   renderLine(line);
 }
 
-function addLine(name, text, own = false) {
-  pushLine({ at: new Date(), name, text, own });
+function addLine(name, text, own = false, chat = false) {
+  pushLine({ at: new Date(), name, text, own, chat });
   dom.transcriptDownloadBtn.disabled = false;
+}
+
+// Mensagem do chat entra na ata junto com as falas (link e decisão digitada
+// também são parte da reunião) — só enquanto a transcrição está ligada.
+export function recordChat({ name, text, own = false }) {
+  if (tr.on) addLine(name, text, own, true);
 }
 
 export function isTranscriptView() {
@@ -90,6 +122,7 @@ function createRecognition() {
       if (!result.isFinal) continue;
       const text = result[0].transcript.trim();
       if (!text) continue;
+      tr.networkErrors = 0;
       addLine(state.myName, text, true);
       state.socket.emit('transcript-line', { text });
     }
@@ -100,6 +133,14 @@ function createRecognition() {
     if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
       tr.denied = true;
       showToast(t('transcript.denied'), { holdMs: 6000 });
+      publishAtaStatus();
+    } else if (event.error === 'language-not-supported' || (event.error === 'network' && ++tr.networkErrors >= 3)) {
+      // Brave, Opera, Chromium sem chave do Google: a API existe mas toda
+      // tentativa falha com 'network'. Antes ficava religando calado pra
+      // sempre; 3 seguidos sem nenhuma frase no meio = não vai funcionar.
+      tr.failed = true;
+      showToast(t('transcript.failed'), { holdMs: 9000 });
+      publishAtaStatus();
     } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
       console.warn('Transcrição: erro do reconhecimento de voz', event.error);
     }
@@ -127,6 +168,7 @@ export function syncTranscription() {
   } else if (!shouldRun() && tr.running) {
     tr.recognition.stop();
   }
+  publishAtaStatus();
 }
 
 function setOn(on, by) {
@@ -145,7 +187,10 @@ function setOn(on, by) {
   syncTranscription();
 }
 
-const hasSpeech = () => tr.lines.some((l) => !l.marker);
+const speechCount = () => tr.lines.filter((l) => !l.marker).length;
+// tem fala que ainda não foi pra nenhum .txt? (evita baixar duas vezes e
+// perguntar ao fechar a aba quando já está tudo salvo)
+const hasUnsaved = () => speechCount() > tr.savedCount;
 
 function downloadTranscript() {
   const lines = tr.lines.filter((l) => !l.marker);
@@ -154,7 +199,10 @@ function downloadTranscript() {
   const date = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
   const header = t('transcript.header', { room: state.roomId, date }) + '\n\n';
   const body = tr.lines
-    .map((l) => (l.marker ? `--- ${l.marker} (${hhmm(l.at)}) ---` : `[${hhmm(l.at)}] ${l.name}: ${l.text}`))
+    .map((l) => {
+      if (l.marker) return `--- ${l.marker} (${hhmm(l.at)}) ---`;
+      return `[${hhmm(l.at)}] ${l.name}${l.chat ? ` (${t('transcript.chatTag')})` : ''}: ${l.text}`;
+    })
     .join('\n');
   const blob = new Blob([header + body + '\n'], { type: 'text/plain;charset=utf-8' });
   const a = document.createElement('a');
@@ -162,6 +210,7 @@ function downloadTranscript() {
   a.download = `transcricao-${state.roomId}-${date}-${pad(start.getHours())}${pad(start.getMinutes())}.txt`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  tr.savedCount = lines.length;
 }
 
 export function initTranscript() {
@@ -177,7 +226,7 @@ export function initTranscript() {
   dom.transcriptDownloadBtn.onclick = downloadTranscript;
   // fechar a aba com transcrição não baixada: o navegador pergunta antes
   window.addEventListener('beforeunload', (e) => {
-    if (state.roomId && hasSpeech()) e.preventDefault();
+    if (state.roomId && hasUnsaved()) e.preventDefault();
   });
 }
 
@@ -194,15 +243,20 @@ export function bindTranscriptSocket() {
 // chamado no começo do leaveRoom (ainda com state.roomId preenchido): se teve
 // fala, baixa o .txt sozinho pra ninguém perder a transcrição ao clicar em Sair
 export function resetTranscript() {
-  if (hasSpeech()) downloadTranscript();
+  if (hasUnsaved()) downloadTranscript();
   state.socket.removeAllListeners('transcript-state');
   state.socket.removeAllListeners('transcript-line');
   tr.on = false;
   syncTranscription(); // para o reconhecimento
   tr.lines = [];
+  tr.savedCount = 0;
   dom.transcriptLines.innerHTML = '';
   setPanelView('chat');
   tr.denied = false;
+  tr.failed = false;
+  tr.networkErrors = 0;
+  tr.lastAta = null;
+  dom.appEl.dataset.ata = 'off';
   dom.transcriptBtn.classList.remove('is-on');
   dom.transcriptBtn.setAttribute('aria-pressed', 'false');
   dom.transcriptDownloadBtn.disabled = true;

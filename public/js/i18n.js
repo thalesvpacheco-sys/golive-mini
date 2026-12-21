@@ -27,6 +27,15 @@ const STRINGS = {
     pt: 'Tela compartilhada sem som. Pra ir com áudio, escolha uma ABA do Chrome e deixe marcado "Compartilhar áudio da aba".',
     en: 'Screen shared without sound. To include audio, pick a Chrome TAB and keep "Share tab audio" checked.',
   },
+  'share.unsupported': {
+    pt: 'Este navegador não compartilha tela (no celular não dá). Use o Chrome ou o Edge no computador.',
+    en: "This browser can't share the screen (phones can't). Use Chrome or Edge on a computer.",
+  },
+  'share.systemDenied': {
+    pt: 'O sistema bloqueou a captura de tela. No Mac: Ajustes do Sistema → Privacidade e Segurança → Gravação de Tela, libere o navegador e reabra ele.',
+    en: 'Your system blocked screen capture. On a Mac: System Settings → Privacy & Security → Screen Recording, allow your browser and reopen it.',
+  },
+  'share.failed': { pt: 'Não deu pra compartilhar a tela. Tenta de novo.', en: "Couldn't share your screen. Try again." },
 
   'join.tagline': { pt: 'Compartilhem a tela e assistam juntos, mesmo longe.', en: 'Share your screen and watch together, even far apart.' },
   'join.nameLabel': { pt: 'Seu nome', en: 'Your name' },
@@ -35,6 +44,7 @@ const STRINGS = {
   'join.roomPlaceholder': { pt: 'ID da sala (combinem um)', en: 'Room ID (agree on one together)' },
   'join.button': { pt: 'Entrar', en: 'Join' },
   'join.loading': { pt: 'Entrando...', en: 'Joining...' },
+  'join.createRoom': { pt: 'Criar sala nova', en: 'Create a new room' },
 
   'action.shareScreen': { pt: 'Compartilhar tela', en: 'Share screen' },
   'action.enableCam': { pt: 'Ativar câmera', en: 'Turn on camera' },
@@ -59,6 +69,19 @@ const STRINGS = {
   'cam.aria': { pt: 'Ligar/desligar câmera', en: 'Turn camera on/off' },
   'cinema.title': { pt: 'Modo cinema (C)', en: 'Cinema mode (C)' },
   'cinema.aria': { pt: 'Modo cinema', en: 'Cinema mode' },
+  'hand.raise': { pt: 'Levantar a mão', en: 'Raise hand' },
+  'hand.lower': { pt: 'Abaixar a mão', en: 'Lower hand' },
+  'hand.label': { pt: 'Mão levantada', en: 'Hand raised' },
+  'hand.raised': { pt: '{name} levantou a mão', en: '{name} raised their hand' },
+  'mute.speaking': { pt: 'Você está falando com o microfone desligado (aperte M pra ligar).', en: "You're talking with your mic off (press M to turn it on)." },
+  'devices.button': { pt: 'Microfone, câmera e saída de som', en: 'Microphone, camera and speaker' },
+  'devices.title': { pt: 'Áudio e vídeo', en: 'Audio and video' },
+  'devices.mic': { pt: 'Microfone', en: 'Microphone' },
+  'devices.cam': { pt: 'Câmera', en: 'Camera' },
+  'devices.speaker': { pt: 'Saída de som', en: 'Speaker' },
+  'devices.none': { pt: 'Nenhum encontrado', en: 'None found' },
+  'devices.noLabels': { pt: 'Ligue o microfone ou a câmera uma vez pra ver o nome dos aparelhos.', en: 'Turn on your mic or camera once to see the device names.' },
+  'devices.failed': { pt: 'Não deu pra trocar o aparelho. Confira se ele está conectado.', en: "Couldn't switch the device. Check that it's connected." },
   'reaction.title': { pt: 'Reação', en: 'Reaction' },
   'reaction.aria': { pt: 'Abrir reações', en: 'Open reactions' },
 
@@ -85,7 +108,7 @@ const STRINGS = {
   'quality.title': { pt: 'Qualidade da transmissão', en: 'Streaming quality' },
   'quality.high': { pt: 'Alta (60fps)', en: 'High (60fps)' },
   'quality.standard': { pt: 'Padrão (30fps)', en: 'Standard (30fps)' },
-  'quality.note': { pt: 'Vale a partir da próxima vez que compartilhar a tela.', en: 'Applies the next time you share your screen.' },
+  'quality.note': { pt: 'Vale na hora, inclusive no meio de uma transmissão.', en: 'Applies right away, even mid-stream.' },
   'quality.statsLoss': { pt: 'perda', en: 'loss' },
   'quality.statsEmpty': { pt: 'Medindo a conexão...', en: 'Measuring connection...' },
   'quality.autoDowngraded': {
@@ -120,6 +143,13 @@ const STRINGS = {
     en: "Your browser can't transcribe speech: what you say won't be in the transcript. Use Chrome or Edge.",
   },
   'transcript.denied': { pt: 'Sem permissão de microfone pra transcrição.', en: 'No microphone permission for transcription.' },
+  'transcript.failed': {
+    pt: 'Este navegador não está conseguindo transcrever (o Brave e alguns outros bloqueiam). Sua fala não vai entrar na ata: use Chrome ou Edge.',
+    en: "This browser can't transcribe (Brave and some others block it). Your speech won't be in the transcript: use Chrome or Edge.",
+  },
+  'transcript.statusOn': { pt: 'Na ata: a fala dessa pessoa está sendo transcrita', en: "In the transcript: this person's speech is being transcribed" },
+  'transcript.statusFail': { pt: 'Fora da ata: o navegador dessa pessoa não transcreve', en: "Not in the transcript: this person's browser can't transcribe" },
+  'transcript.chatTag': { pt: 'chat', en: 'chat' },
   'transcript.empty': { pt: 'Ainda não tem nada transcrito.', en: 'Nothing transcribed yet.' },
   'transcript.header': { pt: 'Transcrição da chamada — sala {room} — {date}', en: 'Call transcript — room {room} — {date}' },
   'transcript.markerOn': { pt: 'transcrição ligada', en: 'transcript started' },
@@ -139,7 +169,9 @@ const STRINGS = {
 // texto original em pt, já que o servidor não sabe (nem precisa saber) de
 // idioma.
 const SERVER_MESSAGES = {
-  'Sala ou peerId inválido.': { en: 'Invalid room or peer id.' },
+  'Sala inválida.': { en: 'Invalid room.' },
+  'Servidor de mídia não configurado.': { en: 'The media server is not configured.' },
+  'Não deu pra entrar na sala agora. Tenta de novo.': { en: "Couldn't join the room right now. Try again." },
 };
 
 export let lang = localStorage.getItem('golive-lang') || 'pt';

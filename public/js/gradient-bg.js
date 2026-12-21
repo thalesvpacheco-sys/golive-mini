@@ -45,7 +45,9 @@ export function mountAnimatedGradientBackground(container, opts = {}) {
 
   let width = startingGap;
   let directionWidth = 1;
-  let frameId;
+  let frameId = 0;
+  // "reduzir movimento" no sistema: desenha o gradiente uma vez, parado
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function animateGradient() {
     if (width >= startingGap + breathingRange) directionWidth = -1;
@@ -58,11 +60,15 @@ export function mountAnimatedGradientBackground(container, opts = {}) {
       .join(', ');
     inner.style.background = `radial-gradient(${width}% ${width + topOffset}% at 50% 20%, ${gradientStopsString})`;
 
-    frameId = requestAnimationFrame(animateGradient);
+    frameId = reduceMotion ? 0 : requestAnimationFrame(animateGradient);
   }
   frameId = requestAnimationFrame(animateGradient);
 
-  // devolve uma função de limpeza (cancela o loop e remove o DOM) — útil se
-  // um dia precisarmos desmontar isso (ex: trocar de tela).
-  return () => { cancelAnimationFrame(frameId); wrap.remove(); };
+  // pause/resume: a tela de entrada some durante a chamada, mas o loop seguia
+  // redesenhando a 60fps escondido — CPU e bateria à toa numa reunião longa.
+  return {
+    pause() { cancelAnimationFrame(frameId); frameId = 0; },
+    resume() { if (!frameId) frameId = requestAnimationFrame(animateGradient); },
+    destroy() { cancelAnimationFrame(frameId); wrap.remove(); },
+  };
 }

@@ -6,6 +6,7 @@ import { updateTile, renderParticipantsList, initialOf } from './participants.js
 import { screenPointToStage, requestLayout } from './layout.js';
 import { t } from './i18n.js';
 import { syncTranscription } from './transcript.js';
+import { syncMuteWarning } from './mute-warning.js';
 
 // Mic e câmera são independentes: ligar/desligar um nunca mexe no outro.
 // Ligar pela primeira vez pede a permissão do navegador (o LiveKit publica a
@@ -37,11 +38,38 @@ export async function toggleMic() {
   const next = !state.micEnabled;
   if (!(await setDevice('mic', next))) return;
   state.micEnabled = next;
+  if (next) state.micEverOn = true;
   dom.micBtn.classList.toggle('off', !next);
   const local = state.participants.get('local');
   if (local) { local.mic = next; updateTile(local); }
   renderParticipantsList();
   syncTranscription(); // mic mudo não é transcrito
+  syncMuteWarning();
+}
+
+// Levantar/abaixar a mão. Vai como atributo do participante no LiveKit:
+// todo mundo recebe, inclusive quem entra depois, e cai sozinho quando a
+// pessoa sai. O valor é o horário, pra lista ordenar por quem levantou antes.
+export async function toggleHand(force) {
+  const lp = state.room?.localParticipant;
+  if (!lp) return;
+  const next = typeof force === 'boolean' ? force : !state.handRaised;
+  try {
+    await lp.setAttributes({ hand: next ? String(Date.now()) : '' });
+  } catch (e) {
+    console.warn('Não deu pra levantar/abaixar a mão.', e);
+    return;
+  }
+  setHandButton(next);
+}
+
+export function setHandButton(raised) {
+  state.handRaised = raised;
+  dom.handBtn.classList.toggle('active', raised);
+  dom.handBtn.setAttribute('aria-pressed', String(raised));
+  const label = t(raised ? 'hand.lower' : 'hand.raise');
+  dom.handBtn.title = label;
+  dom.handBtn.setAttribute('aria-label', label);
 }
 
 export async function toggleCamera() {

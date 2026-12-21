@@ -59,6 +59,7 @@ export function initPopovers() {
   let unsubscribe = null;
   dom.qualityPicker.addEventListener('toggle', (e) => {
     if (e.newState === 'open') {
+      renderQualityPicker();
       unsubscribe = onNetworkSample((s) => {
         if (dom.qualityStats) dom.qualityStats.textContent = formatStats(s);
       });
@@ -89,7 +90,7 @@ export function initPopovers() {
 // Fecha os dois se estiverem abertos (usado ao sair da sala). hidePopover()
 // num popover já fechado lança InvalidStateError, daí a checagem.
 export function closePopovers() {
-  [dom.qualityPicker, dom.themePicker].forEach((el) => {
+  [dom.qualityPicker, dom.themePicker, dom.devicesPicker].forEach((el) => {
     if (el?.matches(':popover-open')) el.hidePopover();
   });
 }

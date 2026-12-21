@@ -5,7 +5,9 @@
 import { dom, state } from './state.js';
 import { ensureParticipant, attachCamera, attachVoice, attachScreen, removeParticipant, removeElements, setSharingScreen, setSpeaking, updateTile, renderParticipantsList } from './participants.js';
 import { resetLayout } from './layout.js';
-import { spawnReaction, spawnPointerPing, showToast, toggleCinemaMode } from './controls.js';
+import { spawnReaction, spawnPointerPing, showToast, toggleCinemaMode, setHandButton } from './controls.js';
+import { savedDevices } from './devices.js';
+import { syncMuteWarning } from './mute-warning.js';
 import { t, translateServerMessage } from './i18n.js';
 import { appendChatMessage, clearChat } from './chat.js';
 import { isPanelOpen, resetPanels } from './panels.js';
@@ -14,7 +16,7 @@ import { screenShareEnded, resetScreenShare } from './screen-share.js';
 import { closeUserMenuFor } from './user-menu.js';
 import { closePopovers } from './popovers.js';
 import { closePopout } from './popout.js';
-import { bindTranscriptSocket, resetTranscript, isTranscriptView } from './transcript.js';
+import { bindTranscriptSocket, resetTranscript, isTranscriptView, isTranscribing, recordChat } from './transcript.js';
 
 const { Room, RoomEvent, Track, VideoPresets, ConnectionQuality } = window.LivekitClient;
 
@@ -50,9 +52,20 @@ function setConnectionState(kind) {
   }
 }
 
+// O passe (ticket) vem junto com o token do LiveKit: é ele que diz ao servidor
+// em que sala e com que nome eu entro no chat. `transcribing` serve pro caso de
+// o servidor ter reiniciado no meio da chamada e esquecido o estado da sala.
 function joinSocketRoom() {
-  if (!state.roomId || !state.myId) return;
-  state.socket.emit('join-room', { roomId: state.roomId, peerId: state.myId, name: state.myName });
+  if (!state.roomId || !state.ticket) return;
+  state.socket.emit('join-room', { ticket: state.ticket, transcribing: isTranscribing() });
+}
+
+// o botão tem um <span> com o texto e a seta em SVG: trocar o textContent do
+// botão inteiro apagava a seta até recarregar a página
+function setJoinButton(key, disabled) {
+  const joinBtn = document.getElementById('join-btn');
+  joinBtn.disabled = disabled;
+  joinBtn.querySelector('[data-i18n]').textContent = t(key);
 }
 
 async function fetchToken() {
@@ -87,6 +100,10 @@ function syncParticipant(participant) {
   };
   p.mic = live(Track.Source.Microphone);
   p.cam = live(Track.Source.Camera);
+  // atributos que cada um publica de si (ver toggleHand e transcript.js)
+  const attrs = participant.attributes || {};
+  p.hand = Number(attrs.hand) || 0;
+  p.ata = attrs.ata || '';
   const sharing = !!participant.getTrackPublication(Track.Source.ScreenShare);
   if (sharing !== p.sharingScreen) setSharingScreen(key, sharing);
   updateTile(p);
@@ -156,6 +173,12 @@ function wireRoom(room) {
       if (publication.source === Track.Source.ScreenShare) screenShareEnded();
       syncParticipant(participant);
     })
+    .on(RoomEvent.ParticipantAttributesChanged, (changed, participant) => {
+      const before = state.participants.get(keyOf(participant))?.hand;
+      syncParticipant(participant);
+      const p = state.participants.get(keyOf(participant));
+      if (!participant.isLocal && p?.hand && !before) showToast(t('hand.raised', { name: p.name }));
+    })
     .on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
       const talking = new Set(speakers.map(keyOf));
       state.participants.forEach((p, key) => {
@@ -181,18 +204,21 @@ async function joinRoom() {
   const joinBtn = document.getElementById('join-btn');
   if (joinBtn.disabled) return; // já tem um "Entrando..." em andamento (ex: Enter apertado 2x)
 
-  const roomId = dom.roomInput.value.trim();
+  // minúsculo: "Reuniao" e "reuniao" eram salas diferentes, e cada um ficava
+  // esperando o outro numa sala vazia
+  const roomId = dom.roomInput.value.trim().toLowerCase();
   if (!roomId) return showToast(t('alert.noRoom'));
   if (!ROOM_ID_PATTERN.test(roomId)) {
     return showToast(t('alert.invalidRoom'));
   }
 
-  joinBtn.disabled = true;
-  joinBtn.textContent = t('join.loading');
+  setJoinButton('join.loading', true);
 
   state.roomId = roomId;
   const typedName = dom.nameInput.value.trim();
   state.myName = typedName.slice(0, 40) || t('participant.anonymous');
+  // microfone/câmera/saída escolhidos numa chamada anterior (se ainda plugados)
+  const devices = await savedDevices();
 
   localStorage.setItem('golive-last-room', state.roomId);
   if (typedName) localStorage.setItem('golive-last-name', typedName);
@@ -202,16 +228,19 @@ async function joinRoom() {
   const room = new Room({
     adaptiveStream: true, // cada vídeo chega no tamanho em que está sendo mostrado (e pausa escondido)
     dynacast: true, // camada de câmera que ninguém está vendo para de ser enviada
-    videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
+    videoCaptureDefaults: { resolution: VideoPresets.h720.resolution, ...(devices.videoinput && { deviceId: devices.videoinput }) },
+    ...(devices.audioinput && { audioCaptureDefaults: { deviceId: devices.audioinput } }),
+    ...(devices.audiooutput && { audioOutput: { deviceId: devices.audiooutput } }),
     publishDefaults: { videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360] },
   });
   state.room = room;
   wireRoom(room);
 
   try {
-    const { url, token, identity } = await fetchToken();
+    const { url, token, identity, ticket } = await fetchToken();
     if (state.room !== room) return; // saiu enquanto esperava
     state.myId = identity;
+    state.ticket = ticket;
     await room.connect(url, token);
   } catch (e) {
     if (state.room !== room) return;
@@ -260,7 +289,9 @@ async function joinRoom() {
   // hora do envio, otimista — ver app.js). Se o painel estiver fechado,
   // acende a bolinha vermelha no ícone em vez de deixar passar batido.
   state.socket.on('chat-message', ({ peerId: fromId, name, text }) => {
-    appendChatMessage({ name: name || state.participants.get(fromId)?.name, text, own: false });
+    const author = name || state.participants.get(fromId)?.name;
+    appendChatMessage({ name: author, text, own: false });
+    recordChat({ name: author, text });
     if (!isPanelOpen('chat') || isTranscriptView()) {
       state.unreadChat += 1;
       dom.chatBadge.hidden = false;
@@ -277,6 +308,7 @@ function leaveRoom() {
   state.room = null; // antes do disconnect: o aviso de 'Disconnected' não é queda
   room?.disconnect(); // também para câmera, mic e tela
   state.myId = '';
+  state.ticket = '';
   stopNetworkMonitor();
   state.socket.removeAllListeners('reaction');
   state.socket.removeAllListeners('pointer');
@@ -288,6 +320,9 @@ function leaveRoom() {
   state.nextColorIndex = 0;
   state.activeSharerId = null;
   state.micEnabled = false;
+  state.micEverOn = false;
+  syncMuteWarning(); // fecha a captura do aviso de mudo
+  setHandButton(false);
   state.camEnabled = false;
   state.isScreenSharing = false;
   toggleCinemaMode(false); // não faz sentido sair da sala e a próxima ficar no escuro
@@ -311,11 +346,17 @@ function leaveRoom() {
   dom.statusEl.textContent = t('status.disconnected');
   dom.onlineDot.classList.remove('on', 'reconnecting');
 
-  const joinBtn = document.getElementById('join-btn');
-  joinBtn.disabled = false;
-  joinBtn.textContent = t('join.button');
+  setJoinButton('join.button', false);
 
   state.socket.connect();
+}
+
+// ID de sala novo, tipo "k7x-p2m-q9r": 9 caracteres sorteados sem os que se
+// confundem (0/o, 1/l/i) — dá pra ditar por telefone e é impossível de chutar.
+function randomRoomId() {
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const chars = [...crypto.getRandomValues(new Uint8Array(9))].map((b) => abc[b % abc.length]).join('');
+  return `${chars.slice(0, 3)}-${chars.slice(3, 6)}-${chars.slice(6)}`;
 }
 
 export function initRoom() {
@@ -328,6 +369,10 @@ export function initRoom() {
   dom.joinSection.style.display = 'flex';
 
   document.getElementById('join-btn').onclick = joinRoom;
+  document.getElementById('create-room-btn').onclick = () => {
+    dom.roomInput.value = randomRoomId();
+    (dom.nameInput.value.trim() ? document.getElementById('join-btn') : dom.nameInput).focus();
+  };
   document.getElementById('leave-btn').onclick = leaveRoom;
   // Enter em qualquer um dos dois campos já entra na sala, sem precisar
   // clicar no botão — detalhe pequeno, mas some com uma fricção boba.

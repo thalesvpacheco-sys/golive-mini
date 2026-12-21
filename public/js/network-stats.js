@@ -11,7 +11,7 @@
 // está insuportável.
 
 import { state } from './state.js';
-import { getQuality, setQuality } from './quality.js';
+import { getQuality, setQualityOverride } from './quality.js';
 import { showToast } from './controls.js';
 import { applyQualityNow } from './screen-share.js';
 import { t } from './i18n.js';
@@ -180,7 +180,12 @@ function classify(rttMs, lossRatio) {
 // vez por transmissão (autoDowngraded) — ficar oscilando entre os presets
 // seria pior que ficar no ruim.
 function maybeAutoDegrade(tier) {
-  if (!state.isScreenSharing || getQuality() !== 'high' || autoDowngraded) {
+  if (!state.isScreenSharing) {
+    poorStreak = 0;
+    autoDowngraded = false; // a próxima transmissão pode cair de novo, uma vez
+    return;
+  }
+  if (getQuality() !== 'high' || autoDowngraded) {
     poorStreak = 0;
     return;
   }
@@ -189,7 +194,7 @@ function maybeAutoDegrade(tier) {
   if (poorStreak < POOR_SAMPLES_TO_DEGRADE) return;
 
   autoDowngraded = true;
-  setQuality('standard');
+  setQualityOverride('standard');
   applyQualityNow();
   showToast(t('quality.autoDowngraded'), { holdMs: 6000 });
 }

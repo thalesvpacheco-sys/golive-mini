@@ -20,19 +20,33 @@ const DOCK_BUTTON = () =>
 const CAM_ICON =
   '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 8l4.5-2.5a1 1 0 0 1 1.5.9v11.2a1 1 0 0 1-1.5.9L15 16"/><rect x="2" y="6" width="13" height="12" rx="2"/><line class="off-slash" x1="1" y1="2" x2="23" y2="22"/></svg>';
 
+const HAND_ICON =
+  '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>';
+// mesmo ícone do botão de transcrição: "na ata" (discreto) ou "fora da ata" (vermelho)
+const ATA_ICON =
+  '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 11h4"/><path d="M13 11h4"/><path d="M7 15h10"/></svg>';
+
 // Reconstrói a lista do painel "Participantes" a partir do Map de estado —
 // chamada sempre que alguém entra/sai ou muda mic/câmera (ver room.js/controls.js).
 export function renderParticipantsList() {
   if (!dom.participantsList) return;
   dom.participantsList.innerHTML = '';
-  state.participants.forEach((p) => {
+  // quem levantou a mão sobe pro topo, na ordem em que levantou (p.hand é o
+  // horário); o resto segue a ordem de entrada
+  const ordered = [...state.participants.values()].sort((a, b) => {
+    if (a.hand && b.hand) return a.hand - b.hand;
+    return (b.hand ? 1 : 0) - (a.hand ? 1 : 0);
+  });
+  ordered.forEach((p) => {
     const li = document.createElement('li');
-    li.className = 'participant-row' + (p.speaking ? ' speaking' : '') + (p.muted ? ' locally-muted' : '');
+    li.className = 'participant-row' + (p.speaking ? ' speaking' : '') + (p.muted ? ' locally-muted' : '') + (p.hand ? ' hand-raised' : '');
     li.dataset.peerId = p.peerId;
     li.dataset.local = p.isLocal ? 'true' : 'false';
     li.innerHTML = `
       <span class="avatar avatar-${p.color}">${escapeHtml(initialOf(p.name))}</span>
       <span class="name">${escapeHtml(p.name)}</span>
+      <span class="hand-state" title="${t('hand.label')}">${HAND_ICON}</span>
+      <span class="ata-state" data-ata="${p.ata || ''}" title="${t(p.ata === 'fail' ? 'transcript.statusFail' : 'transcript.statusOn')}">${ATA_ICON}</span>
       <span class="mic-state ${p.mic ? 'on' : ''}">${MIC_ICON}</span>
       <span class="cam-state ${p.cam ? 'on' : ''}">${CAM_ICON}</span>
     `;
@@ -66,6 +80,8 @@ export function ensureParticipant(peerId, opts = {}) {
   const p = {
     peerId, color, name,
     cam: false, mic: false, sharingScreen: false, speaking: false,
+    hand: 0, // horário em que levantou a mão (0 = abaixada)
+    ata: '', // transcrição dessa pessoa: 'on' | 'fail' | '' (ver transcript.js)
     tileEl, videoEl: tileEl.querySelector('video'), lost: false,
     // a tela vem numa conexão própria (screen-share.js), então tem o próprio
     // <video> num bloco só dela: dá pra ver a tela e a câmera ao mesmo tempo.
@@ -97,6 +113,7 @@ function buildCamTile(peerId, color, name) {
     <video autoplay playsinline muted></video>
     <div class="tile-avatar"><span class="avatar avatar-${color}">${escapeHtml(initialOf(name))}</span></div>
     <div class="tile-footer">
+      <span class="tile-hand">${HAND_ICON}</span>
       <span class="tile-mic">${MIC_ICON}</span>
       <span class="tile-name">${escapeHtml(name)}</span>
     </div>
@@ -206,6 +223,7 @@ export function updateTile(p) {
   // videoHidden = você escolheu não ver o vídeo dessa pessoa (menu do botão direito)
   p.tileEl.dataset.video = p.cam && !p.lost && !p.videoHidden ? 'on' : 'off';
   p.tileEl.classList.toggle('mic-off', !p.mic);
+  p.tileEl.classList.toggle('hand-raised', Boolean(p.hand));
   p.tileEl.querySelector('.tile-status').hidden = !p.lost;
   p.screenTileEl.querySelector('.tile-status').hidden = !p.lost;
   requestLayout();

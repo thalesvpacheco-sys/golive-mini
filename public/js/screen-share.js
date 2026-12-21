@@ -4,7 +4,7 @@
 
 import { state } from './state.js';
 import { setSharingScreen, attachScreen } from './participants.js';
-import { PRESETS, getQuality, videoConstraints } from './quality.js';
+import { PRESETS, getQuality, videoConstraints, clearQualityOverride } from './quality.js';
 import { showToast } from './controls.js';
 import { t } from './i18n.js';
 
@@ -21,6 +21,12 @@ export async function toggleScreenShare() {
   if (!lp || busy) return;
   if (state.isScreenSharing) {
     stopScreenShare();
+    return;
+  }
+
+  // celular e navegador antigo: não existe compartilhar tela
+  if (!navigator.mediaDevices?.getDisplayMedia) {
+    showToast(t('share.unsupported'), { holdMs: 6000 });
     return;
   }
 
@@ -57,7 +63,16 @@ export async function toggleScreenShare() {
       },
     );
   } catch (e) {
-    return; // cancelou o seletor
+    // Fechar o seletor também chega como NotAllowedError — esse fica calado.
+    // "by system" = o sistema bloqueou (macOS sem permissão de gravar a tela).
+    // Qualquer outra coisa é falha de verdade e precisa de aviso.
+    if (e?.name === 'NotAllowedError' && /system/i.test(e.message || '')) {
+      showToast(t('share.systemDenied'), { holdMs: 8000 });
+    } else if (e?.name !== 'NotAllowedError' && e?.name !== 'AbortError') {
+      console.warn('Não deu pra compartilhar a tela.', e);
+      showToast(t('share.failed'), { holdMs: 6000 });
+    }
+    return;
   } finally {
     busy = false;
   }
@@ -85,6 +100,7 @@ export function stopScreenShare() {
 export function screenShareEnded() {
   if (!state.isScreenSharing) return;
   state.isScreenSharing = false;
+  clearQualityOverride(); // a queda automática vale só pra essa transmissão
   attachScreen('local', 'video', null);
   setSharingScreen('local', false);
 }

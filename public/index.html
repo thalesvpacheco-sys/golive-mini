@@ -64,6 +64,8 @@
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
         </button>
       </div>
+      <!-- gera um ID difícil de adivinhar: o ID é a única "chave" da sala -->
+      <button id="create-room-btn" type="button" class="link-btn" data-i18n="join.createRoom">Criar sala nova</button>
     </div>
   </div>
 </div>
@@ -121,7 +123,7 @@
       <p class="popover-title" data-i18n="quality.title">Qualidade da transmissão</p>
       <button data-quality="high" data-i18n="quality.high">Alta (60fps)</button>
       <button data-quality="standard" data-i18n="quality.standard">Padrão (30fps)</button>
-      <p class="popover-note" data-i18n="quality.note">Vale a partir da próxima vez que compartilhar a tela.</p>
+      <p class="popover-note" data-i18n="quality.note">Vale na hora, inclusive no meio de uma transmissão.</p>
       <!-- leitura ao vivo do getStats(): só atualiza enquanto o popover está
            aberto (ver o listener de 'toggle' em popovers.js). -->
       <p class="popover-stats" id="quality-stats" aria-live="polite"></p>
@@ -242,6 +244,10 @@
     <button id="mic-btn" class="off" title="Mic" aria-label="Ligar/desligar microfone" data-i18n-title="mic.title" data-i18n-aria="mic.aria">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/><line class="off-slash" x1="3" y1="3" x2="21" y2="21"/></svg>
     </button>
+    <!-- setinha do mic: escolher microfone, câmera e saída de som -->
+    <button id="devices-btn" class="caret-btn" popovertarget="devices-picker" title="Microfone, câmera e saída de som" aria-label="Microfone, câmera e saída de som" data-i18n-title="devices.button" data-i18n-aria="devices.button">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+    </button>
     <button id="cam-btn" class="off" title="Câmera" aria-label="Ligar/desligar câmera" data-i18n-title="cam.title" data-i18n-aria="cam.aria">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 8l4.5-2.5a1 1 0 0 1 1.5.9v11.2a1 1 0 0 1-1.5.9L15 16"/><rect x="2" y="6" width="13" height="12" rx="2"/><line class="off-slash" x1="1" y1="2" x2="23" y2="22"/></svg>
     </button>
@@ -252,8 +258,11 @@
     <button id="cinema-btn" title="Modo cinema (C)" aria-label="Modo cinema" data-i18n-title="cinema.title" data-i18n-aria="cinema.aria">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8l4-5h3l-3 5"/><path d="M9 8l4-5h3l-3 5"/><path d="M16 8l4-5h2v5"/><rect x="2" y="8" width="20" height="11" rx="2"/></svg>
     </button>
+    <button id="hand-btn" title="Levantar a mão" aria-label="Levantar a mão" aria-pressed="false" data-i18n-title="hand.raise" data-i18n-aria="hand.raise">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+    </button>
     <span class="control-divider" aria-hidden="true"></span>
-    <button id="leave-btn" class="btn-pill">
+    <button id="leave-btn" class="btn-pill" aria-label="Sair" data-i18n-aria="action.leave">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 17.72V20a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h2.28a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11z"/><line x1="22" y1="2" x2="2" y2="22"/></svg>
       <span data-i18n="action.leave">Sair</span>
     </button>
@@ -286,6 +295,24 @@
       <button type="button" data-action="mirror"></button>
       <button type="button" data-action="hide-self"></button>
     </div>
+  </div>
+
+  <!-- dispositivos (ver devices.js): as listas são preenchidas ao abrir -->
+  <div id="devices-picker" class="popover-card devices-picker" popover>
+    <p class="popover-title" data-i18n="devices.title">Áudio e vídeo</p>
+    <label class="device-field">
+      <span data-i18n="devices.mic">Microfone</span>
+      <select id="device-audioinput" data-kind="audioinput"></select>
+    </label>
+    <label class="device-field">
+      <span data-i18n="devices.cam">Câmera</span>
+      <select id="device-videoinput" data-kind="videoinput"></select>
+    </label>
+    <label class="device-field" id="device-output-field">
+      <span data-i18n="devices.speaker">Saída de som</span>
+      <select id="device-audiooutput" data-kind="audiooutput"></select>
+    </label>
+    <p class="popover-note" id="devices-note" hidden data-i18n="devices.noLabels">Ligue o microfone ou a câmera uma vez pra ver o nome dos aparelhos.</p>
   </div>
 
 </div>

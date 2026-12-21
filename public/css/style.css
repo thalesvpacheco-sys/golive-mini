@@ -891,6 +891,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   transition: background .15s var(--ease), border-color .15s var(--ease), transform .08s var(--ease);
 }
 #control-bar button .icon { width: 16px; height: 16px; }
+#control-bar button[hidden], .stage-actions button[hidden] { display: none; }
 #control-bar button:hover { background: var(--surface-3); border-color: var(--border-lit); }
 #control-bar button:active { transform: scale(.94); }
 /* mic/câmera nascem desligados — o estado precisa ser inequívoco, então é
@@ -1047,6 +1048,85 @@ body.cinema-mode #stage { border-color: transparent; }
   }
 }
 
+/* ---------- dispositivos (setinha do mic) ---------- */
+/* setinha colada no mic: mais estreita, sem o vermelho de "desligado" —
+   ela não é um estado, é a porta pra escolher o aparelho. */
+#control-bar .caret-btn {
+  width: 22px; margin-inline-start: -4px;
+  background: transparent; border-color: transparent; color: var(--muted);
+}
+#control-bar .caret-btn:hover { background: var(--overlay-1); border-color: transparent; color: var(--text); }
+#control-bar .caret-btn .icon { width: 14px; height: 14px; }
+/* o popover mora na página: dentro da janela separada ele não abriria */
+#stage.is-popout #devices-btn { display: none; }
+
+.devices-picker { width: 280px; }
+.device-field {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: var(--space-1) var(--space-2);
+  font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--faint);
+}
+.device-field[hidden] { display: none; }
+.device-field select {
+  font: inherit; font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none;
+  width: 100%; min-height: 34px; padding: 6px 8px;
+  background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.device-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.popover-note[hidden] { display: none; }
+
+@supports (anchor-name: --a) {
+  #devices-btn { anchor-name: --devices-anchor; }
+  #devices-picker {
+    position-anchor: --devices-anchor;
+    position-area: block-start;
+    margin-bottom: var(--space-2);
+    position-try-fallbacks: flip-block;
+  }
+}
+@supports not (anchor-name: --a) {
+  #devices-picker { inset: auto; bottom: calc(var(--gap) * 2 + 52px); left: 50%; translate: -50% 0; }
+}
+
+/* ---------- levantar a mão ---------- */
+/* âmbar = "pedindo a vez": chama atenção sem parecer erro (vermelho) */
+#control-bar #hand-btn.active { background: var(--warn); color: oklch(20% 0.02 80); }
+#control-bar #hand-btn.active:hover { background: color-mix(in oklch, var(--warn) 86%, white); }
+.tile-hand, .participant-row .hand-state { display: none; color: var(--warn); flex: none; }
+.tile.hand-raised .tile-hand, .participant-row.hand-raised .hand-state { display: flex; }
+.tile-hand .icon { width: 13px; height: 13px; }
+.participant-row .hand-state .icon { width: 15px; height: 15px; }
+.tile.hand-raised::after { box-shadow: inset 0 0 0 2px var(--warn); }
+.tile.hand-raised.speaking::after { box-shadow: inset 0 0 0 3px var(--online); }
+
+/* ---------- quem está (ou não) na ata ---------- */
+/* só aparece com a transcrição ligada (#app[data-ata="on"], ver transcript.js) */
+.participant-row .ata-state { display: none; flex: none; }
+#app[data-ata="on"] .participant-row .ata-state[data-ata="on"],
+#app[data-ata="on"] .participant-row .ata-state[data-ata="fail"] { display: flex; }
+.participant-row .ata-state[data-ata="on"] { color: var(--faint); }
+.participant-row .ata-state[data-ata="fail"] { color: var(--danger); }
+.participant-row .ata-state .icon { width: 15px; height: 15px; }
+
+/* ---------- criar sala ---------- */
+.link-btn {
+  align-self: flex-start; min-height: 0; padding: 2px 0; margin-top: 2px;
+  background: none; border: none; color: var(--muted);
+  font-size: 13px; text-decoration: underline; text-underline-offset: 3px;
+  text-decoration-color: var(--border-lit);
+}
+.link-btn:hover { color: var(--text); text-decoration-color: currentColor; }
+
+/* fala do chat dentro da transcrição */
+.transcript-line .tl-tag {
+  font-size: 10px; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--faint); border: 1px solid var(--border); border-radius: 4px;
+  padding: 0 4px; margin-right: 6px;
+}
+
 /* ---------- seletor de tema ---------- */
 /* cada opção mostra a superfície REAL daquele tema — a pessoa vê antes de
    clicar. Valores fixos de propósito (mostram o tema alvo, não o atual). */
@@ -1171,6 +1251,14 @@ body.cinema-mode #stage { border-color: transparent; }
   #tiles { inset: var(--space-1); }
   .stage-toolbar { top: var(--space-2); inset-inline-end: var(--space-2); }
   #control-bar button { width: 42px; height: 42px; }
+}
+
+/* celular estreito (360px é comum no Android): o "Sair" vira só o ícone pra
+   barra caber numa linha com a setinha dos aparelhos e a mão */
+@media (max-width: 400px) {
+  #control-bar .btn-pill span { display: none; }
+  #control-bar .btn-pill { padding: 0 10px; }
+  #control-bar { gap: 4px; }
 }
 
 /* celular deitado: sobra pouquíssima altura, o palco precisa de tudo */

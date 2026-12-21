@@ -28,6 +28,10 @@ export const dom = {
   camBtn: document.getElementById('cam-btn'),
   screenBtn: document.getElementById('screen-btn'),
   cinemaBtn: document.getElementById('cinema-btn'),
+  handBtn: document.getElementById('hand-btn'),
+  devicesPicker: document.getElementById('devices-picker'),
+  devicesNote: document.getElementById('devices-note'),
+  deviceOutputField: document.getElementById('device-output-field'),
   qualityBtn: document.getElementById('quality-btn'),
   qualityPicker: document.getElementById('quality-picker'),
   qualityStats: document.getElementById('quality-stats'),
@@ -66,10 +70,13 @@ export const state = {
   socket: null, // chat, reações e apontador
   room: null, // LiveKit Room: áudio, vídeo, tela e quem está na sala
   myId: '', // minha identity no LiveKit (os outros me conhecem por ela)
+  ticket: '', // passe assinado pelo servidor pra entrar no chat da sala
   participants: new Map(), // peerId -> participant state
   nextColorIndex: 0,
   activeSharerId: null, // transmissão mais recente, a que ganha o foco (null = ninguém)
   micEnabled: false,
+  micEverOn: false, // já ligou o mic nesta chamada? (libera o aviso de "você está mudo")
+  handRaised: false,
   camEnabled: false,
   isScreenSharing: false,
   cinemaMode: false,

@@ -2,7 +2,8 @@
 // Carregado como <script type="module"> no index.html.
 
 import { dom, state } from './state.js';
-import { toggleMic, toggleCamera, toggleFullscreen, toggleCinemaMode, spawnPointerPing } from './controls.js';
+import { toggleMic, toggleCamera, toggleFullscreen, toggleCinemaMode, spawnPointerPing, toggleHand } from './controls.js';
+import { initDevices } from './devices.js';
 import { toggleScreenShare } from './screen-share.js';
 import { initUserMenu } from './user-menu.js';
 import { initRoom } from './room.js';
@@ -15,16 +16,17 @@ import { initShortcuts } from './shortcuts.js';
 import { initLayout, videoContentRect } from './layout.js';
 import { initPopout, togglePopout } from './popout.js';
 import { togglePanel, setPanel, isPanelOpen, resetPanels } from './panels.js';
-import { initTranscript } from './transcript.js';
+import { initTranscript, recordChat } from './transcript.js';
 
-mountAnimatedGradientBackground(dom.joinSection);
+const joinBackground = mountAnimatedGradientBackground(dom.joinSection);
+let mascot = null;
 
 // mascote da tela inicial — o Lottie de verdade que veio junto com o
 // componente pago (lottie-web é a MESMA engine que o DotLottieReact usa por
 // baixo dos panos, só que sem precisar de React pra tocar). Path é a URL
 // pública do lottie.host — a mesma que estava no demo.tsx original.
 if (window.lottie) {
-  window.lottie.loadAnimation({
+  mascot = window.lottie.loadAnimation({
     container: document.getElementById('join-mascot'),
     renderer: 'svg',
     loop: true,
@@ -35,6 +37,21 @@ if (window.lottie) {
   console.warn('lottie-web não carregou — mascote da tela inicial fica sem animação.');
 }
 
+// Gradiente e mascote só rodam com a tela de entrada à vista: dentro da sala
+// (#app.active) ficavam animando escondidos a chamada inteira.
+new MutationObserver(() => {
+  const inCall = dom.appEl.classList.contains('active');
+  if (inCall) { joinBackground.pause(); mascot?.pause(); }
+  else { joinBackground.resume(); mascot?.play(); }
+}).observe(dom.appEl, { attributes: true, attributeFilter: ['class'] });
+
+// Celular (e navegador sem getDisplayMedia) não compartilha tela: em vez de um
+// botão que só mostraria "não dá", ele nem aparece.
+if (!navigator.mediaDevices?.getDisplayMedia) {
+  dom.screenBtn.hidden = true;
+  document.getElementById('stage-screen-btn').hidden = true;
+}
+
 document.getElementById('stage-screen-btn').onclick = () => toggleScreenShare();
 document.getElementById('stage-cam-btn').onclick = () => toggleCamera();
 dom.screenBtn.onclick = () => toggleScreenShare();
@@ -42,6 +59,7 @@ dom.camBtn.onclick = () => toggleCamera();
 dom.micBtn.onclick = () => toggleMic();
 dom.fullscreenBtn.onclick = () => toggleFullscreen();
 dom.cinemaBtn.onclick = () => toggleCinemaMode();
+dom.handBtn.onclick = () => toggleHand();
 
 // apontador ao vivo: clicar na tela compartilhada em foco manda um "ping"
 // visual pro outro lado, na posição exata do clique — em % da IMAGEM (sem as
@@ -81,6 +99,7 @@ dom.chatForm.onsubmit = (e) => {
   const text = dom.chatInput.value.trim();
   if (!text) return;
   appendChatMessage({ text, own: true });
+  recordChat({ name: state.myName, text, own: true });
   state.socket.emit('chat-message', { text });
   dom.chatInput.value = '';
 };
@@ -101,6 +120,7 @@ initPopovers();
 initShortcuts();
 initTranscript();
 initUserMenu();
+initDevices();
 
 // espera a detecção de idioma (IP -> pt/en) antes de "abrir a loja" — assim
 // o status inicial, os textos do formulário de entrada etc já nascem no

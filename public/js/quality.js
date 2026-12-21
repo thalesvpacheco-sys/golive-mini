@@ -28,13 +28,29 @@ export const PRESETS = {
   },
 };
 
+// Queda automática (network-stats.js): vale só enquanto durar a transmissão
+// e NÃO vai pro localStorage — antes ela gravava "Padrão" e todas as
+// transmissões seguintes já nasciam em Padrão sem a pessoa ter escolhido.
+let override = null;
+
 export function getQuality() {
+  if (override) return override;
   const saved = localStorage.getItem(KEY);
   return saved === 'standard' ? 'standard' : 'high'; // padrão é qualidade alta
 }
 
+// escolha da pessoa no popover: salva e desfaz qualquer queda automática
 export function setQuality(preset) {
+  override = null;
   localStorage.setItem(KEY, preset);
+}
+
+export function setQualityOverride(preset) {
+  override = preset;
+}
+
+export function clearQualityOverride() {
+  override = null;
 }
 
 // maxBitrate fica de fora de propósito: getDisplayMedia/getUserMedia esperam
