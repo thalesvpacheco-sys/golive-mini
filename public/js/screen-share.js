@@ -12,6 +12,25 @@ const { Track, AudioPresets } = window.LivekitClient;
 
 let busy = false; // seletor de tela aberto: ignora cliques repetidos
 
+// restrictOwnAudio tira da captura o som que esta aba toca, mas o Chrome só
+// consegue fazer isso no Windows 11 e no macOS 14.2+. No Windows 10 a captura
+// sai MUDA (some o som do jogo junto), então lá ele fica desligado.
+let ownAudioCheck;
+function canRestrictOwnAudio() {
+  ownAudioCheck ??= (async () => {
+    if (!navigator.mediaDevices.getSupportedConstraints().restrictOwnAudio) return false;
+    const ua = navigator.userAgentData;
+    if (!ua?.getHighEntropyValues) return false;
+    const { platform, platformVersion = '' } = await ua.getHighEntropyValues(['platformVersion']);
+    const [major = 0, minor = 0] = platformVersion.split('.').map(Number);
+    if (platform === 'Windows') return major >= 13; // 13+ = Windows 11
+    if (platform === 'macOS') return major > 14 || (major === 14 && minor >= 2);
+    return false;
+  })().catch(() => false);
+  return ownAudioCheck;
+}
+canRestrictOwnAudio(); // já resolve no carregamento: o clique não espera
+
 function screenTrack() {
   return state.room?.localParticipant.getTrackPublication(Track.Source.ScreenShare)?.track;
 }
@@ -33,6 +52,7 @@ export async function toggleScreenShare() {
   const preset = PRESETS[getQuality()];
   busy = true;
   try {
+    const restrictOwnAudio = await canRestrictOwnAudio();
     await lp.setScreenShareEnabled(
       true,
       {
@@ -41,8 +61,8 @@ export async function toggleScreenShare() {
         // oferecer o som da tela inteira no Windows, não só o de uma aba.
         // restrictOwnAudio: o som do sistema inclui o que ESTA aba toca (a voz
         // e a tela dos outros); sem tirar isso, cada um ouve a si mesmo de
-        // volta pela tela de quem compartilhou. Navegador sem suporte ignora.
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, restrictOwnAudio: true },
+        // volta pela tela de quem compartilhou (só onde funciona, ver acima).
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, ...(restrictOwnAudio && { restrictOwnAudio: true }) },
         systemAudio: 'include',
         // Compartilhar a própria aba da sala dá espelho infinito e devolve o
         // som da chamada pra ela; o Chrome tira essa aba da lista.
