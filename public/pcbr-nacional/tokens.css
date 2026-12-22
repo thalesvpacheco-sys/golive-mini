@@ -1,0 +1,207 @@
+/* ==========================================================================
+   PCBR Nacional — design system (tema branco)
+   Tokens + componentes base do centro de reunião.
+   Vira o public/pcbr-nacional/marca.css quando o visual for aprovado.
+   Fonte: Jost (Google Fonts), pesos 400 · 500 · 700. Ícones: Lucide 1.95 (traço 2px).
+   ========================================================================== */
+
+:root {
+  /* --- Paleta (valores crus) --- */
+  --pc-red-700: #8F1F23;   /* hover/pressionado do vermelho; texto sobre red-50 */
+  --pc-red-600: #B3282D;   /* vermelho do partido: ação principal, ao vivo, alerta */
+  --pc-red-50:  #F6E3E2;   /* fundo de destaque suave (fila de fala, ao vivo) */
+  --pc-ink:     #141111;   /* preto das logos: texto, faixas, estado "ligado" */
+  --pc-ink-2:   #3D3733;   /* texto secundário forte */
+  --pc-muted:   #5F5852;   /* texto de apoio (6,2:1 no papel) */
+  --pc-stone:   #8A8178;   /* borda de campo/controle (3,8:1, mínimo p/ UI) */
+  --pc-line:    #E3DDD4;   /* divisória decorativa */
+  --pc-tile:    #ECE7E0;   /* fundo de quadro sem vídeo */
+  --pc-paper:   #F4F1EC;   /* fundo da página (papel dos cards) */
+  --pc-white:   #FFFFFF;
+  --pc-ok:      #1F7A45;   /* conexão boa */
+  --pc-warn:    #9A6A00;   /* conexão instável */
+
+  /* --- Papéis (use estes no código, não a paleta crua) --- */
+  --c-bg: var(--pc-paper);
+  --c-surface: var(--pc-white);
+  --c-text: var(--pc-ink);
+  --c-text-2: var(--pc-ink-2);
+  --c-text-muted: var(--pc-muted);
+  --c-line: var(--pc-line);
+  --c-line-strong: var(--pc-stone);
+  --c-action: var(--pc-red-600);
+  --c-action-hover: var(--pc-red-700);
+  --c-on-action: var(--pc-white);
+  --c-active: var(--pc-ink);          /* botão ligado / selecionado */
+  --c-alert: var(--pc-red-600);       /* mudo, câmera desligada, sair */
+  --c-highlight: var(--pc-red-50);
+  --c-focus: var(--pc-red-600);
+
+  /* --- Tipografia --- */
+  --font: "Jost", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-overline: 0.75rem;   /* 12 · só CAIXA ALTA com espaçamento */
+  --fs-sm: 0.875rem;        /* 14 · apoio, legenda, horário */
+  --fs-md: 1rem;            /* 16 · texto e botões (mínimo em campo no celular) */
+  --fs-lg: 1.125rem;        /* 18 · texto de destaque, campo grande */
+  --fs-xl: 1.25rem;         /* 20 · título de painel */
+  --fs-2xl: 1.5rem;         /* 24 · título de seção */
+  --fs-3xl: 2rem;           /* 32 · título de tela */
+  --fs-4xl: 2.5rem;         /* 40 */
+  --fs-display: clamp(3rem, 6.2vw, 5.75rem); /* 48–92 · chamada da entrada */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-bold: 700;           /* só chamada, título de tela e número da fila */
+  --lh-display: 0.95;
+  --lh-heading: 1.2;
+  --lh-body: 1.5;
+  --tr-overline: 0.12em;
+  --tr-caps: 0.03em;
+
+  /* --- Espaço (grade de 4px) --- */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px;
+  --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px;
+
+  /* --- Forma --- */
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 20px; --r-pill: 999px;
+  --r-faixa: 0;             /* faixas são retas, como nos cards */
+
+  /* --- Elevação --- */
+  --sh-1: 0 1px 2px rgba(20, 17, 17, .06), 0 1px 1px rgba(20, 17, 17, .04);
+  --sh-2: 0 18px 40px -20px rgba(20, 17, 17, .45);
+  --sh-3: 0 24px 64px -24px rgba(20, 17, 17, .55);
+
+  /* --- Medidas de toque --- */
+  --tap: 44px;              /* nada clicável menor que isso */
+  --ctl-w: 96px; --ctl-h: 68px;   /* botão da barra (computador); tablet 80×64, celular 64×64 */
+
+  /* --- Movimento --- */
+  --dur-1: 120ms; --dur-2: 220ms; --dur-3: 360ms;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body.pc {
+  margin: 0; font-family: var(--font); font-size: var(--fs-md);
+  line-height: var(--lh-body); color: var(--c-text); background: var(--c-bg);
+  -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 0;
+}
+/* :where() zera a especificidade: senão esta regra ganha das classes .pc-btn--* */
+:where(.pc) :where(button, input, select, textarea) { font: inherit; color: inherit; }
+:where(.pc) button { cursor: pointer; }
+.pc :focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
+.pc svg.lucide { width: 1.25em; height: 1.25em; stroke-width: 2; flex-shrink: 0; }
+.pc .num { font-variant-numeric: tabular-nums; }
+:where(.pc) :where(b, strong) { font-weight: var(--fw-medium); }  /* negrito do navegador (700) fica pesado demais */
+/* Área que rola por dentro: o scroll não "vaza" pra página nem puxa a tela junto */
+.pc-scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--pc-stone) transparent; -webkit-overflow-scrolling: touch; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Texto ---------- */
+.pc-display { margin: 0; font-size: var(--fs-display); font-weight: var(--fw-bold); line-height: var(--lh-display); letter-spacing: -.01em; text-transform: uppercase; }
+.pc-h1 { margin: 0; font-size: var(--fs-3xl); font-weight: var(--fw-bold); line-height: var(--lh-heading); text-transform: uppercase; }
+.pc-h2 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-medium); line-height: var(--lh-heading); }
+.pc-overline { margin: 0; font-size: var(--fs-overline); font-weight: var(--fw-medium); letter-spacing: var(--tr-overline); text-transform: uppercase; color: var(--c-text-muted); }
+.pc-overline--red { color: var(--c-action); }
+.pc-muted { color: var(--c-text-muted); }
+
+/* ---------- Faixa (assinatura dos cards) ---------- */
+.pc-faixa { display: inline-block; background: var(--pc-ink); color: var(--pc-white); padding: .08em .3em .14em; border-radius: var(--r-faixa); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.pc-faixa--red { background: var(--pc-red-600); }
+
+/* ---------- Botões ---------- */
+.pc-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  min-height: var(--tap); padding: 0 var(--s-5); border-radius: var(--r-md);
+  border: 1px solid transparent; font-size: var(--fs-md); font-weight: var(--fw-medium);
+  text-decoration: none; white-space: nowrap;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.pc-btn--lg { min-height: 56px; padding: 0 var(--s-6); font-size: var(--fs-lg); }
+.pc-btn--primary { background: var(--c-action); color: var(--c-on-action); }
+.pc-btn--primary:hover { background: var(--c-action-hover); }
+.pc-btn--secondary { background: var(--c-surface); color: var(--c-text); border-color: var(--c-text); }
+.pc-btn--secondary:hover { background: var(--c-bg); }
+.pc-btn--ghost { background: transparent; color: var(--c-text); }
+.pc-btn--ghost:hover { background: var(--c-bg); }
+.pc-btn--icon { width: var(--tap); padding: 0; }
+.pc-btn[aria-pressed="true"] { background: var(--c-active); color: var(--pc-white); border-color: var(--c-active); }
+
+/* Botão da barra da sala: ícone em cima, texto embaixo */
+.pc-ctl {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  width: var(--ctl-w); height: var(--ctl-h); padding: 0; border-radius: var(--r-lg);
+  border: 1px solid var(--c-line); background: var(--c-surface); color: var(--c-text);
+  font-size: var(--fs-sm); font-weight: var(--fw-medium); line-height: 1.1;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+}
+.pc-ctl svg.lucide { width: 24px; height: 24px; }
+.pc-ctl:hover { border-color: var(--c-line-strong); }
+.pc-ctl:active { transform: scale(.97); }
+.pc-ctl[aria-pressed="true"] { background: var(--c-active); border-color: var(--c-active); color: var(--pc-white); }
+.pc-ctl.is-off { background: var(--c-alert); border-color: var(--c-alert); color: var(--pc-white); }
+.pc-ctl.is-off:hover { background: var(--c-action-hover); }
+.pc-ctl[data-tip]:hover::after, .pc-ctl[data-tip]:focus-visible::after {
+  content: attr(data-tip); position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);
+  padding: 6px 10px; border-radius: var(--r-sm); background: var(--pc-ink); color: var(--pc-white);
+  font-size: var(--fs-sm); font-weight: var(--fw-regular); white-space: nowrap; pointer-events: none;
+}
+
+/* ---------- Campos ---------- */
+.pc-field { display: flex; flex-direction: column; gap: var(--s-2); }
+.pc-label { font-size: var(--fs-md); font-weight: var(--fw-medium); }
+.pc-input {
+  height: 56px; padding: 0 var(--s-4); border-radius: var(--r-md);
+  border: 1px solid var(--c-line-strong); background: var(--c-surface); font-size: var(--fs-lg);
+}
+.pc-input::placeholder { color: var(--pc-muted); }
+.pc-input:focus { outline: 3px solid var(--c-focus); outline-offset: 1px; border-color: var(--c-text); }
+.pc-hint { font-size: var(--fs-sm); color: var(--c-text-muted); }
+
+/* ---------- Selos e contadores ---------- */
+.pc-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--c-action); color: var(--pc-white); font-size: var(--fs-overline); font-weight: var(--fw-medium); }
+.pc-live { display: inline-flex; align-items: center; gap: var(--s-2); height: 36px; padding: 0 var(--s-4); border-radius: var(--r-pill); background: var(--c-highlight); color: var(--pc-red-700); font-size: var(--fs-sm); font-weight: var(--fw-medium); letter-spacing: var(--tr-caps); }
+.pc-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--pc-red-600); }
+.pc-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--c-line-strong); font-size: var(--fs-overline); font-weight: var(--fw-medium); color: var(--c-text-2); }
+
+/* ---------- Avatar ---------- */
+.pc-avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--pc-white); font-weight: var(--fw-medium); flex-shrink: 0; width: 36px; height: 36px; font-size: var(--fs-sm); background: var(--pc-ink); }
+.pc-avatar--lg { width: 96px; height: 96px; font-size: var(--fs-4xl); }
+.pc-avatar--red { background: var(--pc-red-600); }
+.pc-avatar--stone { background: var(--pc-muted); }
+
+/* ---------- Abas ---------- */
+.pc-tabs { display: flex; gap: var(--s-1); border-bottom: 1px solid var(--c-line); padding: 0 var(--s-3); }
+.pc-tab { display: inline-flex; align-items: center; gap: var(--s-2); height: 48px; padding: 0 var(--s-4); border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--c-text-muted); font-size: var(--fs-md); font-weight: var(--fw-medium); }
+.pc-tab[aria-selected="true"] { color: var(--c-text); border-bottom-color: var(--c-action); }
+
+/* ---------- Aviso (toast em faixa) ---------- */
+.pc-toast { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); background: var(--pc-ink); color: var(--pc-white); box-shadow: var(--sh-3); border-radius: var(--r-faixa); }
+.pc-toast__text { font-size: var(--fs-md); font-weight: var(--fw-medium); letter-spacing: var(--tr-caps); text-transform: uppercase; }
+.pc-toast .pc-btn { min-height: 40px; padding: 0 var(--s-4); font-size: var(--fs-sm); }
+.pc-toast .pc-btn--ghost { color: var(--pc-white); }
+.pc-toast .pc-btn--ghost:hover { background: rgba(255, 255, 255, .12); }
+
+/* ---------- Menu ---------- */
+.pc-menu { display: flex; flex-direction: column; padding: var(--s-2); background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-lg); box-shadow: var(--sh-2); }
+.pc-menu__item { display: flex; align-items: center; gap: var(--s-3); min-height: 52px; padding: var(--s-2) var(--s-3); border: 0; border-radius: var(--r-md); background: transparent; text-align: left; width: 100%; }
+.pc-menu__item:hover { background: var(--c-bg); }
+.pc-menu__item[disabled] { cursor: default; opacity: .6; }
+.pc-menu__item svg.lucide { width: 22px; height: 22px; color: var(--c-text-2); }
+.pc-menu__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pc-menu__title { font-size: var(--fs-md); font-weight: var(--fw-medium); line-height: 1.3; }
+.pc-menu__desc { font-size: var(--fs-sm); color: var(--c-text-muted); line-height: 1.35; }
+
+/* ---------- Quadro de participante ---------- */
+.pc-tile { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; border-radius: var(--r-lg); background: var(--pc-tile); overflow: hidden; }
+.pc-tile.is-speaking { box-shadow: 0 0 0 3px var(--pc-red-600); }
+.pc-tile__name { position: absolute; left: var(--s-3); bottom: var(--s-3); max-width: calc(100% - 24px); display: inline-flex; align-items: center; gap: var(--s-2); height: 32px; padding: 0 var(--s-3); border-radius: var(--r-sm); background: var(--c-surface); font-size: var(--fs-sm); font-weight: var(--fw-medium); box-shadow: var(--sh-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-tile__name svg.lucide { width: 16px; height: 16px; }
+.pc-tile__flag { position: absolute; top: var(--s-3); left: var(--s-3); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--pc-ink); color: var(--pc-white); font-size: var(--fs-overline); font-weight: var(--fw-medium); letter-spacing: var(--tr-overline); text-transform: uppercase; }
+.pc-tile__flag svg.lucide { width: 14px; height: 14px; }
+
+/* ---------- Movimento reduzido ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}

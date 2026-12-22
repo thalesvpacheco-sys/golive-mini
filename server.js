@@ -167,7 +167,7 @@ io.on('connection', (socket) => {
   });
 
   // reacao rapida (emoji flutuante) — limitada a um conjunto fixo pra evitar spam de texto arbitrário
-  const ALLOWED_REACTIONS = new Set(['❤️', '😂', '😱', '👏']);
+  const ALLOWED_REACTIONS = new Set(['❤️', '😂', '😱', '👏', '👍']); // 👍 = joinha do PCBR
   socket.on('reaction', ({ emoji } = {}) => {
     const { roomId, peerId } = socket.data || {};
     if (!roomId || !ALLOWED_REACTIONS.has(emoji)) return;

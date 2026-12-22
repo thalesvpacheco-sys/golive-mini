@@ -1,9 +1,0 @@
-/* Identidade do PCBR Nacional (toca.usagi.com.br/pcbr-nacional).
- *
- * Carrega DEPOIS do /css/style.css: tudo que estiver aqui ganha do estilo
- * base. As cores do app inteiro saem dos tokens do :root (ver o topo de
- * style.css), então trocar --accent, --bg etc. aqui já repinta tudo.
- * Os temas branco/preto ficam em :root[data-theme="white"|"black"].
- *
- * Por enquanto vazio: a cara é a mesma da Toca até as telas novas saírem.
- */

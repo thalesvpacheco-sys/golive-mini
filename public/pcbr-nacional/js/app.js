@@ -1,0 +1,121 @@
+// Ponto de entrada do PCBR Nacional: liga os botões e inicializa a sala.
+// Os módulos são uma cópia dos da Toca (public/js), adaptados pra tela do
+// partido — a Toca não carrega nada daqui e continua igual.
+
+import { dom, state, bp } from './state.js';
+import { hydrateIcons } from './icons.js';
+import { toggleMic, toggleCamera, toggleHand, spawnPointerPing, renderBar } from './controls.js';
+import { initDevices } from './devices.js';
+import { toggleScreenShare } from './screen-share.js';
+import { initUserMenu, openUserMenu } from './user-menu.js';
+import { initRoom } from './room.js';
+import { initChat, appendChatMessage } from './chat.js';
+import { initFullscreen } from './fullscreen.js';
+import { initShortcuts } from './shortcuts.js';
+import { initLayout, videoContentRect, requestLayout } from './layout.js';
+import { initPopout } from './popout.js';
+import { togglePanel, setPanel, resetPanels, fitPanels } from './panels.js';
+import { initTranscript, recordChat } from './transcript.js';
+import { initMenus, closePops, syncScrim } from './menus.js';
+import { closeUserMenu } from './user-menu.js';
+import { setTab } from './chat.js';
+
+hydrateIcons();
+
+// Celular, iPad e navegador sem getDisplayMedia não mostram a tela: em vez de
+// um botão que só diria "não dá", ele nem aparece (o Mais explica).
+if (!navigator.mediaDevices?.getDisplayMedia) {
+  dom.screenBtn.hidden = true;
+  document.querySelector('.bar__sep')?.classList.add('is-gone');
+  document.getElementById('empty-screen').hidden = true;
+}
+
+dom.micBtn.onclick = () => toggleMic();
+dom.camBtn.onclick = () => toggleCamera();
+dom.screenBtn.onclick = () => toggleScreenShare();
+dom.handBtn.onclick = () => toggleHand();
+document.getElementById('empty-cam').onclick = () => toggleCamera();
+document.getElementById('empty-screen').onclick = () => toggleScreenShare();
+document.querySelectorAll('[data-proxy="mic"]').forEach((b) => { b.onclick = () => toggleMic(); });
+document.querySelectorAll('[data-proxy="hand"]').forEach((b) => { b.onclick = () => toggleHand(); });
+// o "Baixar" da fila
+dom.queueList.addEventListener('click', (e) => { if (e.target.closest('[data-lower]')) toggleHand(false); });
+
+// apontador ao vivo: clicar na tela ampliada mostra um sinal pra todo mundo,
+// na posição exata do clique — em % da IMAGEM (sem as faixas), pra cair no
+// mesmo ponto em qualquer tamanho de janela.
+initLayout({
+  onScreenClick(e, tile) {
+    const rect = videoContentRect(tile.querySelector('video'));
+    const xPercent = ((e.clientX - rect.left) / rect.width) * 100;
+    const yPercent = ((e.clientY - rect.top) / rect.height) * 100;
+    if (xPercent < 0 || xPercent > 100 || yPercent < 0 || yPercent > 100) return;
+    const sharerId = tile.dataset.peerId;
+    spawnPointerPing(xPercent, yPercent, state.myName, sharerId);
+    state.socket.emit('pointer', { x: xPercent, y: yPercent, sharer: sharerId === 'local' ? state.myId : sharerId });
+  },
+  onMore(tile, x, y) {
+    openUserMenu(tile.dataset.peerId, tile.dataset.key, x, y);
+  },
+});
+
+initFullscreen();
+initPopout();
+resetPanels();
+
+// painéis: botões do topo (tablet e computador), "chips" (celular) e o X
+dom.peopleBtn.onclick = () => togglePanel('people');
+dom.chatBtn.onclick = () => {
+  togglePanel('chat');
+  if (dom.appEl.dataset.chat === 'open' && bp() === 'desk') dom.chatInput.focus();
+};
+document.querySelectorAll('[data-sheet]').forEach((b) => {
+  b.onclick = () => {
+    const which = b.dataset.sheet;
+    if (which === 'people') { setPanel('people', true); return; }
+    setTab(which);
+    setPanel('chat', true);
+  };
+});
+document.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => setPanel(b.dataset.close, false); });
+
+initChat({
+  onSend(text) {
+    appendChatMessage({ text, own: true });
+    recordChat({ name: state.myName, text, own: true });
+    state.socket.emit('chat-message', { text });
+  },
+});
+
+// cronômetro da reunião, a partir de state.callStartedAt (marcado ao entrar)
+setInterval(() => {
+  if (!state.callStartedAt) return;
+  const total = Math.floor((Date.now() - state.callStartedAt) / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, '0');
+  dom.callTimer.textContent = h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}, 1000);
+
+// mudou de aparelho (girou o tablet, redimensionou a janela): menus abertos
+// fecham e os botões trocam o texto curto/longo
+let lastBp = bp();
+window.addEventListener('resize', () => {
+  const now = bp();
+  if (now === lastBp) return;
+  lastBp = now;
+  closePops();
+  closeUserMenu();
+  fitPanels();
+  renderBar();
+  syncScrim();
+  requestLayout();
+});
+
+renderBar();
+initMenus();
+initShortcuts();
+initTranscript();
+initUserMenu();
+initDevices();
+initRoom();

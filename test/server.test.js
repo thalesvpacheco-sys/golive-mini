@@ -119,13 +119,38 @@ test('/pcbr-nacional abre e fica fora da pesquisa; a Toca não', async () => {
   assert.equal(toca.headers.get('x-robots-tag'), null);
 });
 
-// sem downgrade: o JS é o mesmo da Toca, então a página do PCBR precisa ter
-// todo elemento (id) que a da Toca tem, mesmo com outro layout
-test('página do PCBR tem todos os elementos da Toca', () => {
-  const ids = (file) => new Set([...fs.readFileSync(path.join(__dirname, '..', 'public', file), 'utf8').matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
-  const pcbr = ids('pcbr-nacional/index.html');
-  const faltando = [...ids('index.html')].filter((id) => !pcbr.has(id));
+// O PCBR tem uma cópia própria dos scripts (public/pcbr-nacional/js): todo
+// elemento que eles procuram por id precisa existir na página do PCBR, e as
+// duas páginas não podem carregar os scripts uma da outra.
+test('página do PCBR tem todos os elementos que os scripts dela usam', () => {
+  const pub = (...p) => path.join(__dirname, '..', 'public', ...p);
+  const html = fs.readFileSync(pub('pcbr-nacional', 'index.html'), 'utf8');
+  const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  const usados = new Set();
+  for (const file of fs.readdirSync(pub('pcbr-nacional', 'js'))) {
+    const src = fs.readFileSync(pub('pcbr-nacional', 'js', file), 'utf8');
+    for (const m of src.matchAll(/(?:getElementById|\$)\('([a-z][\w-]*)'\)/g)) usados.add(m[1]);
+  }
+  const faltando = [...usados].filter((id) => !ids.has(id));
   assert.deepEqual(faltando, []);
+  assert.ok(usados.size > 40, `só achou ${usados.size} ids nos scripts`);
+  assert.match(html, /src="\/pcbr-nacional\/js\/app\.js"/);
+  assert.doesNotMatch(html, /src="\/js\//);
+  const toca = fs.readFileSync(pub('index.html'), 'utf8');
+  assert.doesNotMatch(toca, /pcbr-nacional/);
+});
+
+test('reação: joinha passa, texto qualquer não', async () => {
+  const a = client((await token('reage', 'Ana')).body.ticket);
+  const b = client((await token('reage', 'Beto')).body.ticket);
+  const got = [];
+  b.s.on('reaction', (d) => got.push(d.emoji));
+  await wait(400);
+  a.s.emit('reaction', { emoji: '👍' });
+  a.s.emit('reaction', { emoji: 'spam' });
+  a.s.emit('reaction', { emoji: '👏' });
+  await wait(300);
+  assert.deepEqual(got, ['👍', '👏']);
 });
 
 test('chat: nome vem do servidor e quem não tem passe não lê nem manda', async () => {
