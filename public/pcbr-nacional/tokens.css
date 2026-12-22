@@ -116,17 +116,29 @@ body.pc {
   min-height: var(--tap); padding: 0 var(--s-5); border-radius: var(--r-md);
   border: 1px solid transparent; font-size: var(--fs-md); font-weight: var(--fw-medium);
   text-decoration: none; white-space: nowrap;
-  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
+.pc-btn:active:not(:disabled) { transform: scale(.97); }
 .pc-btn--lg { min-height: 56px; padding: 0 var(--s-6); font-size: var(--fs-lg); }
 .pc-btn--primary { background: var(--c-action); color: var(--c-on-action); }
-.pc-btn--primary:hover { background: var(--c-action-hover); }
 .pc-btn--secondary { background: var(--c-surface); color: var(--c-text); border-color: var(--c-line-strong); }
-.pc-btn--secondary:hover { background: var(--c-bg); border-color: var(--c-text); }
 .pc-btn--ghost { background: transparent; color: var(--c-text); }
-.pc-btn--ghost:hover { background: var(--c-bg); }
 .pc-btn--icon { width: var(--tap); padding: 0; }
 .pc-btn[aria-pressed="true"] { background: var(--c-active); color: var(--pc-white); border-color: var(--c-active); }
+/* Passar o mouse só onde tem mouse: no toque o "hover" grudava depois do dedo
+   sair. No toque quem responde é o :active (apertado). */
+@media (hover: hover) {
+  .pc-btn--primary:hover { background: var(--c-action-hover); }
+  .pc-btn--secondary:not([aria-pressed="true"]):hover { background: var(--c-bg); border-color: var(--c-text); }
+  .pc-btn--ghost:not([aria-pressed="true"]):hover { background: var(--c-bg); }
+  .pc-ctl:hover { border-color: var(--c-line-strong); }
+  .pc-ctl.is-off:hover { background: var(--c-action-hover); }
+  .pc-menu__item:hover { background: var(--c-bg); }
+  .pc-toast .pc-btn--ghost:hover { background: rgba(255, 255, 255, .12); }
+}
+.pc-btn--primary:active { background: var(--c-action-hover); }
+.pc-btn--secondary:not([aria-pressed="true"]):active, .pc-btn--ghost:not([aria-pressed="true"]):active { background: var(--c-bg); }
 
 /* Botão da barra da sala: ícone em cima, texto embaixo */
 .pc-ctl {
@@ -135,13 +147,12 @@ body.pc {
   border: 1px solid var(--c-line); background: var(--c-surface); color: var(--c-text);
   font-size: var(--fs-sm); font-weight: var(--fw-medium); line-height: 1.1;
   transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .pc-ctl svg.lucide { width: 24px; height: 24px; }
-.pc-ctl:hover { border-color: var(--c-line-strong); }
-.pc-ctl:active { transform: scale(.97); }
+.pc-ctl:active { transform: scale(.94); }
 .pc-ctl[aria-pressed="true"] { background: var(--c-active); border-color: var(--c-active); color: var(--pc-white); }
 .pc-ctl.is-off { background: var(--c-alert); border-color: var(--c-alert); color: var(--pc-white); }
-.pc-ctl.is-off:hover { background: var(--c-action-hover); }
 .pc-ctl[data-tip]:hover::after, .pc-ctl[data-tip]:focus-visible::after {
   content: attr(data-tip); position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);
   padding: 6px 10px; border-radius: var(--r-sm); background: var(--pc-ink); color: var(--pc-white);
@@ -181,12 +192,13 @@ body.pc {
 .pc-toast__text { font-size: var(--fs-md); font-weight: var(--fw-medium); }
 .pc-toast .pc-btn { min-height: 40px; padding: 0 var(--s-4); font-size: var(--fs-sm); }
 .pc-toast .pc-btn--ghost { color: var(--pc-white); }
-.pc-toast .pc-btn--ghost:hover { background: rgba(255, 255, 255, .12); }
+.pc-toast .pc-btn--ghost:active { background: rgba(255, 255, 255, .12); }
 
 /* ---------- Menu ---------- */
 .pc-menu { display: flex; flex-direction: column; padding: var(--s-2); background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-lg); box-shadow: var(--sh-2); }
 .pc-menu__item { display: flex; align-items: center; gap: var(--s-3); min-height: 52px; padding: var(--s-2) var(--s-3); border: 0; border-radius: var(--r-md); background: transparent; text-align: left; width: 100%; }
-.pc-menu__item:hover { background: var(--c-bg); }
+.pc-menu__item { -webkit-tap-highlight-color: transparent; transition: background var(--dur-1); }
+.pc-menu__item:active:not([disabled]) { background: var(--c-highlight); }
 .pc-menu__item[disabled] { cursor: default; opacity: .6; }
 .pc-menu__item svg.lucide { width: 22px; height: 22px; color: var(--c-text-2); }
 .pc-menu__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }

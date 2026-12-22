@@ -17,6 +17,7 @@ import { getQuality, setQuality } from './quality.js';
 import { applyQualityNow } from './screen-share.js';
 import { onNetworkSample } from './network-stats.js';
 import { closeUserMenu, toggleHideSelf } from './user-menu.js';
+import { leave, cancelLeave } from './touch.js';
 import { openLightPanel } from './light-panel.js';
 import { soundsOn, setSounds } from './sounds.js';
 
@@ -115,6 +116,7 @@ function showPop(which) {
   } else {
     dom.thumbBtn.setAttribute('aria-expanded', 'true');
   }
+  cancelLeave(el);
   el.hidden = false;
   el.style.translate = '';
   if (bp() !== 'mobile' || which === 'tray') {
@@ -126,10 +128,12 @@ function showPop(which) {
   syncScrim();
 }
 
-export function closePops() {
+export function closePops({ instant = false } = {}) {
   const had = openPop;
   openPop = null;
-  dom.moreMenu.hidden = true;
+  // no celular o Mais desce antes de sumir (instant: já desceu arrastando)
+  if (instant) { cancelLeave(dom.moreMenu); dom.moreMenu.hidden = true; }
+  else leave(dom.moreMenu, () => { if (openPop !== 'menu') dom.moreMenu.hidden = true; });
   dom.tray.hidden = true;
   dom.moreBtn.setAttribute('aria-expanded', 'false');
   dom.moreBtn.removeAttribute('aria-pressed');

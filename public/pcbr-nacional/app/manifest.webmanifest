@@ -1,0 +1,16 @@
+{
+  "name": "PCBR · Centro de reunião",
+  "short_name": "PCBR Reunião",
+  "description": "Centro de reunião do PCBR em Goiânia e Região Metropolitana.",
+  "lang": "pt-BR",
+  "start_url": "/pcbr-nacional/",
+  "scope": "/pcbr-nacional/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#B3282D",
+  "theme_color": "#B3282D",
+  "icons": [
+    { "src": "/pcbr-nacional/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/pcbr-nacional/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

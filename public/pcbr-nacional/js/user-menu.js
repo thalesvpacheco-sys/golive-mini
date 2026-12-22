@@ -17,6 +17,7 @@ import { applyVideoHidden } from './room.js';
 import { showToast } from './controls.js';
 import { icon } from './icons.js';
 import { openLightPanel } from './light-panel.js';
+import { buzz } from './touch.js';
 
 const LONG_PRESS_MS = 500;
 
@@ -187,6 +188,7 @@ function initLongPress() {
     timer = setTimeout(() => {
       timer = null;
       if (!state.participants.has(tile.dataset.peerId)) return;
+      buzz(15);
       openUserMenu(tile.dataset.peerId, tile.dataset.key, start.x, start.y);
       // o toque que abriu o menu não vale como clique no quadro
       tile.addEventListener('click', (c) => c.stopPropagation(), { capture: true, once: true });

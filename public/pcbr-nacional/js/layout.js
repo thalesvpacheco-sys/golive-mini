@@ -220,7 +220,9 @@ function gridRects(tiles, W, H, GAP) {
   const n = tiles.length;
   const rects = new Map();
   if (!n || !W || !H) return rects;
-  const rMin = W / H < 0.8 ? 0.7 : 1.1;
+  // no celular em pé o quadro pode ficar em pé (9:16): 4 pessoas viram 2×2
+  // ocupando a tela, em vez de uma coluna fina com sobra dos lados
+  const rMin = W / H < 0.8 ? (bp() === 'mobile' ? 0.56 : 0.7) : 1.1;
   const rMax = 2.1;
   let best = null;
   for (let cols = 1; cols <= n; cols++) {

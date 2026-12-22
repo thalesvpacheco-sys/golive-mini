@@ -21,6 +21,7 @@ import { initLightPanel } from './light-panel.js';
 import { initMenus, closePops, syncScrim } from './menus.js';
 import { closeUserMenu } from './user-menu.js';
 import { setTab } from './chat.js';
+import { initTouch, sheetDrag } from './touch.js';
 
 hydrateIcons();
 
@@ -125,6 +126,16 @@ initShortcuts();
 initTranscript();
 initMeter();
 initLightPanel({ toggleCamera });
+
+// Celular: folhas que fecham arrastando a alça ou o cabeçalho pra baixo
+initTouch();
+const hidePop = (el) => () => { if (el.matches(':popover-open')) el.hidePopover(); };
+sheetDrag(document.getElementById('people-panel'), '.sheet-grip, .panel__head', () => setPanel('people', false));
+sheetDrag(document.getElementById('chat-panel'), '.sheet-grip, .panel__tabs', () => setPanel('chat', false));
+sheetDrag(dom.moreMenu, '.menu__head', () => closePops({ instant: true }));
+sheetDrag(dom.userMenu, '.pmenu__head', hidePop(dom.userMenu));
+const lightEl = document.getElementById('light-panel');
+sheetDrag(lightEl, '.pmenu__head', hidePop(lightEl));
 
 // Entrada no computador: a montagem é uma tela de 1600×1000 que acompanha a
 // janela inteira (o CSS usa zoom: var(--k) em cada peça).
