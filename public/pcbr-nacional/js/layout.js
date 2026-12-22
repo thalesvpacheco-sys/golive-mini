@@ -189,8 +189,9 @@ function layout() {
 
 // Cartão no meio do palco: "Só você por aqui" (convite) ou, se tem gente mas
 // ninguém com vídeo e o quadro de quem está sem vídeo foi desligado, um aviso.
+// Só aparece com o palco vazio: sozinho mostrando a tela, a tela ocupa o palco.
 function renderEmpty(alone, nothingDocked) {
-  const show = alone || nothingDocked;
+  const show = nothingDocked;
   dom.stageEmpty.hidden = !show;
   if (!show) return;
   dom.stageEmpty.dataset.kind = alone ? 'alone' : 'novideo';
