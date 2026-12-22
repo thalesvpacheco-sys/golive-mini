@@ -11,6 +11,7 @@
 // ampliada, aponta); 2 cliques = tela cheia (2 de novo: volta tudo ao normal).
 // Botão direito, ⋯ ou segurar o dedo abre o menu da pessoa (user-menu.js).
 
+import { openLightPanel } from './light-panel.js';
 import { dom, state, bp, pageZoom } from './state.js';
 import { enterFull, exitFull, isFull } from './fullscreen.js';
 import { isPoppedOut } from './popout.js';
@@ -509,6 +510,7 @@ export function initLayout({ onScreenClick, onMore }) {
       return;
     }
     if (e.target.closest('[data-tile-dock]')) { toggleFloating(key); return; }
+    if (e.target.closest('[data-tile-light]')) { openLightPanel(); return; }
     if (el.classList.contains('is-floating')) return; // mini janela: só arrasta
     if (e.detail > 1) return; // o 2º clique de um duplo clique é do dblclick
     clearTimeout(clickTimer);

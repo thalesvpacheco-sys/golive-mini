@@ -17,6 +17,8 @@ import { getQuality, setQuality } from './quality.js';
 import { applyQualityNow } from './screen-share.js';
 import { onNetworkSample } from './network-stats.js';
 import { closeUserMenu, toggleHideSelf } from './user-menu.js';
+import { openLightPanel } from './light-panel.js';
+import { soundsOn, setSounds } from './sounds.js';
 
 const canShare = () => !!navigator.mediaDevices?.getDisplayMedia;
 
@@ -35,6 +37,8 @@ const MENU = [
   { col: 2, group: 'Som e imagem' },
   { col: 2, id: 'devices', icon: 'headphones', t: 'Aparelhos', d: 'Microfone, câmera e onde sai o som' },
   { col: 2, id: 'quality', icon: 'signal', t: 'Qualidade da tela', d: 'Padrão ou alta, e como está a conexão' },
+  { col: 2, id: 'light', icon: 'sun', t: 'Luz da câmera', d: 'Diminui a luz que estoura (janela, lâmpada)' },
+  { col: 2, id: 'sounds', icon: 'bell', t: 'Sons da sala', d: 'Barulhinho quando alguém entra, sai ou levanta a mão', on: () => soundsOn() },
   { col: 2, id: 'audio', icon: 'video-off', t: 'Só áudio', d: 'Pausa a câmera dos outros se a internet estiver fraca', on: () => state.audioOnly },
   { col: 2, group: 'Sala' },
   { col: 2, id: 'link', icon: 'link', t: 'Copiar link da sala', d: 'Pra mandar no grupo' },
@@ -79,6 +83,7 @@ function toggleItem(id) {
   if (id === 'strip') toggleStrip();
   else if (id === 'follow') toggleFollowSpeaker();
   else if (id === 'self') toggleHideSelf();
+  else if (id === 'sounds') setSounds(!soundsOn());
   else if (id === 'novideo') toggleNoVideo();
   else if (id === 'cinema') toggleCinemaMode();
   else if (id === 'audio') {
@@ -94,6 +99,7 @@ function runItem(id) {
   else if (id === 'layout') toggleLayout();
   else if (id === 'full') toggleFullscreen();
   else if (id === 'popout') togglePopout();
+  else if (id === 'light') openLightPanel();
 }
 
 // ---------- abrir e fechar ----------

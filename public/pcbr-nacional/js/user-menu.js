@@ -16,6 +16,7 @@ import { enterFull } from './fullscreen.js';
 import { applyVideoHidden } from './room.js';
 import { showToast } from './controls.js';
 import { icon } from './icons.js';
+import { openLightPanel } from './light-panel.js';
 
 const LONG_PRESS_MS = 500;
 
@@ -54,6 +55,7 @@ function render(p) {
   if (bp() === 'desk') h += item('popout', 'picture-in-picture-2', isPoppedOut() ? 'Trazer a janela de volta' : 'Abrir em janela', 'O palco fica por cima de outros programas');
   if (isCam && !p.isLocal && p.cam) h += item('hide-video', p.videoHidden ? 'eye' : 'eye-off', p.videoHidden ? 'Mostrar o vídeo' : 'Esconder o vídeo', 'Economiza internet; só pra você');
   if (isCam && p.isLocal) {
+    h += item('light', 'sun', 'Luz da câmera', 'Diminui a luz que estoura; muda pra todo mundo');
     h += item('mirror', 'flip-horizontal-2', 'Espelhar minha câmera', 'Só muda pra você', getPref('mirrorSelf'));
     h += getPref('hideSelf')
       ? item('hide-self', 'eye', 'Mostrar meu quadro', 'Seu quadro volta pra sua tela')
@@ -113,6 +115,9 @@ function runAction(action) {
       updateTile(p);
       applyVideoHidden(p); // o vídeo escondido também para de chegar
       renderParticipantsList();
+      break;
+    case 'light':
+      openLightPanel();
       break;
     case 'hide-self':
       toggleHideSelf();

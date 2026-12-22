@@ -17,6 +17,7 @@ import { initPopout } from './popout.js';
 import { togglePanel, setPanel, resetPanels, fitPanels, closePanels } from './panels.js';
 import { initTranscript, recordChat } from './transcript.js';
 import { initMeter } from './meter.js';
+import { initLightPanel } from './light-panel.js';
 import { initMenus, closePops, syncScrim } from './menus.js';
 import { closeUserMenu } from './user-menu.js';
 import { setTab } from './chat.js';
@@ -123,6 +124,7 @@ initMenus();
 initShortcuts();
 initTranscript();
 initMeter();
+initLightPanel({ toggleCamera });
 
 // Entrada no computador: a montagem é uma tela de 1600×1000 que acompanha a
 // janela inteira (o CSS usa zoom: var(--k) em cada peça).

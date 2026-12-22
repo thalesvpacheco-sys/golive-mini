@@ -103,8 +103,9 @@ export function ensureParticipant(peerId, opts = {}) {
   return p;
 }
 
-const tileButtons = (label) => `
+const tileButtons = (label, isLocal = false) => `
   <button type="button" class="tile__btn" data-tile-more aria-label="Opções de ${escapeHtml(label)}">${icon('ellipsis')}</button>
+  ${isLocal ? `<button type="button" class="tile__btn tile__btn--light" data-tile-light aria-label="Luz da câmera" title="Luz da câmera">${icon('sun')}</button>` : ''}
   <button type="button" class="tile__btn tile__btn--dock" data-tile-dock aria-label="Voltar pro palco">${icon('maximize-2')}</button>
   <span class="tile-resize" aria-hidden="true"></span>`;
 
@@ -133,7 +134,7 @@ function buildCamTile(peerId, color, name, isLocal) {
     <span class="pc-tile__name"><span class="tile-mic" aria-label="mudo">${icon('mic-off')}</span><span class="tile-silenced" aria-label="silenciado pra você">${icon('volume-x')}</span><span class="tile-name">${escapeHtml(isLocal ? `${name} (você)` : name)}</span></span>
     <span class="pc-tile__talk pc-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
     <span class="tile-status" hidden>${t('status.connectionLost')}</span>
-    ${tileButtons(name)}
+    ${tileButtons(name, isLocal)}
   `;
   return el;
 }

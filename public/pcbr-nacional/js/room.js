@@ -19,6 +19,8 @@ import { closePops, closeDialogs } from './menus.js';
 import { closePopout } from './popout.js';
 import { exitFull } from './fullscreen.js';
 import { icon } from './icons.js';
+import { playSound, quietFor } from './sounds.js';
+import { applyLight } from './camera-light.js';
 import { bindTranscriptSocket, resetTranscript, isTranscribing, recordChat } from './transcript.js';
 
 const { Room, RoomEvent, Track, VideoPresets, ConnectionQuality } = window.LivekitClient;
@@ -129,6 +131,7 @@ function syncParticipant(participant) {
   p.hand = Number(attrs.hand) || 0;
   p.ata = attrs.ata || '';
   const sharing = !!participant.getTrackPublication(Track.Source.ScreenShare);
+  if (sharing && !p.sharingScreen && key !== 'local') playSound('screen');
   if (sharing !== p.sharingScreen) setSharingScreen(key, sharing);
   updateTile(p);
   renderParticipantsList();
@@ -166,11 +169,12 @@ function wireRoom(room) {
     .on(RoomEvent.ParticipantConnected, (participant) => {
       const p = ensureRemote(participant);
       showToast(t('toast.joined', { name: p.name }), { icon: 'log-in' });
+      playSound('join');
       syncParticipant(participant);
     })
     .on(RoomEvent.ParticipantDisconnected, (participant) => {
       const p = state.participants.get(participant.identity);
-      if (p) showToast(t('toast.left', { name: p.name }), { icon: 'log-out' });
+      if (p) { showToast(t('toast.left', { name: p.name }), { icon: 'log-out' }); playSound('leave'); }
       closeUserMenuFor(participant.identity);
       removeParticipant(participant.identity);
     })
@@ -192,7 +196,7 @@ function wireRoom(room) {
     .on(RoomEvent.TrackMuted, (publication, participant) => syncParticipant(participant))
     .on(RoomEvent.TrackUnmuted, (publication, participant) => syncParticipant(participant))
     .on(RoomEvent.LocalTrackPublished, (publication, participant) => {
-      if (publication.source === Track.Source.Camera) attachCamera('local', publication.track);
+      if (publication.source === Track.Source.Camera) { attachCamera('local', publication.track); applyLight(); }
       if (publication.source === Track.Source.ScreenShare) attachScreen('local', 'video', publication.track);
       syncParticipant(participant);
     })
@@ -207,6 +211,7 @@ function wireRoom(room) {
       syncParticipant(participant);
       const p = state.participants.get(keyOf(participant));
       if (!participant.isLocal && p?.hand && !before) {
+        playSound('hand');
         showToast(t('hand.raised', { name: p.name }), {
           icon: 'hand',
           actions: [{ label: 'Ver fila', primary: true, run: () => setPanel('people', true) }],
@@ -272,6 +277,7 @@ async function joinRoom() {
     if (state.room !== room) return; // saiu enquanto esperava
     state.myId = identity;
     state.ticket = ticket;
+    quietFor(2500); // quem já estava lá chega junto: sem tocar um som pra cada
     await room.connect(url, token);
   } catch (e) {
     if (state.room !== room) return;

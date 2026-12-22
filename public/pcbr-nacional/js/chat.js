@@ -9,6 +9,7 @@
 import { dom, state } from './state.js';
 import { escapeHtml } from './participants.js';
 import { isPanelOpen, onPanelsChange } from './panels.js';
+import { playSound } from './sounds.js';
 
 const CHAT_MAX = 300;
 let tab = 'chat';
@@ -40,6 +41,7 @@ export function appendChatMessage({ name, text, own }) {
     dom.chatJump.hidden = false;
   }
   if (!own && !chatVisible()) {
+    playSound('chat');
     state.unreadChat++;
     renderUnread();
   }

@@ -244,6 +244,23 @@ body.in-room .toasts { top: calc(72px + var(--s-6)); }
 .tile.is-small:not(.is-floating) [data-tile-more], .room.is-full .tile.is-focused [data-tile-more] { display: none; }
 .tile.is-small .tile__btn { width: 32px; height: 32px; top: 4px; right: 4px; }
 .tile.is-small .tile__btn--dock { right: auto; left: 4px; }
+/* sol no seu quadro: abre a luz da câmera (some sem vídeo e em quadro pequeno) */
+.tile__btn--light { right: calc(var(--s-2) + 48px); }
+.tile-cam[data-video="off"] .tile__btn--light, .tile.is-small .tile__btn--light, .room.is-full .tile.is-focused .tile__btn--light { display: none; }
+/* painel da luz da câmera: perto da barra, sem cobrir o palco */
+.light { width: 340px; }
+.light:popover-open { left: 50%; top: auto; bottom: calc(112px + var(--safe-b)); translate: -50% 0; }
+.light__ico { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: var(--r-pill); background: var(--c-highlight); color: var(--pc-red-700); }
+.light__ico svg.lucide { width: 18px; height: 18px; }
+.light__row { display: flex; flex-direction: column; gap: 2px; padding: var(--s-2) var(--s-3); }
+.light__row label { display: flex; justify-content: space-between; font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.light__row label .num { color: var(--c-text-2); font-weight: var(--fw-regular); }
+.light__row input { width: 100%; height: 28px; accent-color: var(--pc-red-600); }
+.light__row small { color: var(--c-text-muted); font-size: 12px; line-height: 1.35; }
+.light__off { margin: 0; padding: var(--s-2) var(--s-3); color: var(--c-text-2); font-size: var(--fs-sm); line-height: 1.45; }
+.light__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) var(--s-3) var(--s-1); }
+.light__foot { flex-wrap: wrap; justify-content: flex-end; }
+.light__note { flex: 1 1 100%; font-size: 12px; color: var(--c-text-muted); }
 .tile.is-small .tile-status { font-size: var(--fs-overline); }
 
 /* quina de redimensionar: só na mini janela, no canto virado pro centro */
