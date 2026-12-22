@@ -6,6 +6,13 @@
    ========================================================================== */
 
 [hidden] { display: none !important; }
+
+/* Tamanho: no computador tudo fica como o navegador em 90% de zoom (em 100%
+   parecia grande demais). Altura de tela inteira divide por --zoom, senão
+   sobra uma faixa embaixo; e o JS divide as medidas da tela (pageZoom). */
+:root { --zoom: 1; }
+@media (min-width: 1100px) { :root { --zoom: .9; } }
+html { zoom: var(--zoom); }
 @media (max-width: 1099px) { .only-desk { display: none !important; } }
 @media (min-width: 1100px) { .only-tablet, .no-desk { display: none !important; } }
 @media (max-width: 599px) { .no-mobile, .only-tablet { display: none !important; } }
@@ -19,7 +26,7 @@ html:has(body.in-room), body.in-room { height: 100%; overflow: hidden; overscrol
 .pc-ctl__label { pointer-events: none; }
 
 /* ===== Entrada ===== */
-.entry { min-height: 100vh; min-height: 100dvh; display: flex; flex-wrap: wrap; }
+.entry { min-height: calc(100vh / var(--zoom)); min-height: calc(100dvh / var(--zoom)); display: flex; flex-wrap: wrap; }
 .entry__brand { flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: var(--s-12); padding: var(--s-12) clamp(var(--s-6), 5vw, var(--s-16)); background: var(--pc-red-600); color: var(--pc-white); }
 .entry__logos { display: flex; align-items: center; gap: var(--s-4); }
 .entry__logos img { height: 64px; width: auto; }
@@ -39,7 +46,7 @@ html:has(body.in-room), body.in-room { height: 100%; overflow: hidden; overscrol
 .entry__note svg.lucide { color: var(--c-action); width: 20px; height: 20px; margin-top: 1px; }
 
 /* ===== Saída ===== */
-.left { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-8); padding: var(--s-8) var(--s-6); text-align: center; }
+.left { min-height: calc(100vh / var(--zoom)); min-height: calc(100dvh / var(--zoom)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-8); padding: var(--s-8) var(--s-6); text-align: center; }
 .left__logos { display: flex; gap: var(--s-3); }
 .left__logos img { height: 52px; }
 .left__card { display: flex; flex-direction: column; align-items: center; gap: var(--s-4); max-width: 460px; }
@@ -61,7 +68,7 @@ body.in-room .toasts { top: calc(72px + var(--s-6)); }
 @keyframes entra { from { opacity: 0; transform: translateY(-8px); } }
 
 /* ===== Sala: grade da tela ===== */
-.room { height: 100vh; height: 100dvh; display: grid; grid-template-rows: 72px minmax(0, 1fr) 100px; --pcol: 0px; --ccol: 0px; }
+.room { height: calc(100vh / var(--zoom)); height: calc(100dvh / var(--zoom)); display: grid; grid-template-rows: 72px minmax(0, 1fr) 100px; --pcol: 0px; --ccol: 0px; }
 .room[data-people="open"] { --pcol: 280px; }
 .room[data-chat="open"] { --ccol: 360px; }
 .room__top { display: flex; align-items: center; gap: var(--s-4); padding: 0 var(--s-6); background: var(--c-surface); border-bottom: 1px solid var(--c-line); min-width: 0; }
@@ -221,8 +228,8 @@ body.in-room .toasts { top: calc(72px + var(--s-6)); }
 .fullbar .pc-ctl { font-size: 13px; }
 
 /* Janela separada (Picture-in-Picture) */
-.popout-body { margin: 0; height: 100vh; overflow: hidden; background: var(--c-bg); }
-.popout-body .stage { height: 100vh; padding: var(--s-2); }
+.popout-body { margin: 0; height: calc(100vh / var(--zoom)); overflow: hidden; background: var(--c-bg); }
+.popout-body .stage { height: calc(100vh / var(--zoom)); padding: var(--s-2); }
 .popout-body .stage .fullbar { --ctl-w: 64px; --ctl-h: 52px; top: var(--s-2); }
 .stage-placeholder { display: none; }
 .room.stage-popped .stage-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-4); background: var(--c-bg); color: var(--c-text-2); text-align: center; padding: var(--s-6); }
@@ -278,7 +285,7 @@ body.in-room .toasts { top: calc(72px + var(--s-6)); }
 .pc-ctl--leave:hover { background: var(--c-action-hover); border-color: var(--c-action-hover); }
 .anchor { position: relative; }
 .pop { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); z-index: 30; }
-.pop--menu { width: 620px; padding: var(--s-3); max-height: min(72vh, 620px); display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s-3); }
+.pop--menu { width: 620px; padding: var(--s-3); max-height: min(calc(72vh / var(--zoom)), 620px); display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s-3); }
 .pop--menu[hidden] { display: none; }
 .menu__col { display: flex; flex-direction: column; min-width: 0; }
 .menu__group { margin: var(--s-2) var(--s-3) var(--s-1); }
@@ -292,7 +299,7 @@ body.in-room .toasts { top: calc(72px + var(--s-6)); }
 .tray button:hover { background: var(--c-bg); }
 
 /* Menu da pessoa (popover nativo: posição vem do JS) */
-.pmenu { position: fixed; inset: auto; margin: 0; width: 300px; max-height: calc(100dvh - 16px); padding: var(--s-2); color: var(--c-text); }
+.pmenu { position: fixed; inset: auto; margin: 0; width: 300px; max-height: calc(100dvh / var(--zoom) - 16px); padding: var(--s-2); color: var(--c-text); }
 .pmenu:popover-open { display: flex; }
 .pmenu:not(:popover-open) { display: none; } /* .pc-menu{display:flex} venceria a regra do navegador */
 .pmenu__head { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-2) var(--s-3); border-bottom: 1px solid var(--c-line); margin-bottom: var(--s-2); }
@@ -304,7 +311,7 @@ body.in-room .toasts { top: calc(72px + var(--s-6)); }
 .pmenu hr { border: 0; border-top: 1px solid var(--c-line); margin: var(--s-1) 0; width: 100%; }
 
 /* Janelas (Aparelhos, Qualidade, Atalhos) */
-.pc-dialog { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: var(--r-xl); box-shadow: var(--sh-3); color: var(--c-text); background: var(--c-surface); }
+.pc-dialog { width: min(460px, calc(100vw / var(--zoom) - 32px)); max-height: calc(100dvh / var(--zoom) - 32px); padding: 0; border: 0; border-radius: var(--r-xl); box-shadow: var(--sh-3); color: var(--c-text); background: var(--c-surface); }
 .pc-dialog::backdrop { background: rgba(20, 17, 17, .45); }
 .dlg__head { display: flex; align-items: center; padding: var(--s-5) var(--s-4) var(--s-3) var(--s-6); }
 .dlg__head .pc-h2 { flex: 1; }

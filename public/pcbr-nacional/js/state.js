@@ -106,3 +106,10 @@ export function bp() {
   const w = window.innerWidth;
   return w < 600 ? 'mobile' : w < 1100 ? 'tablet' : 'desk';
 }
+
+// Zoom da página (no computador o CSS deixa tudo em 90%). O que o navegador
+// mede na tela (getBoundingClientRect, clientX) já vem reduzido, mas o px que
+// a gente escreve no estilo é reduzido de novo: divida por isto antes.
+export function pageZoom(doc = document) {
+  return parseFloat(getComputedStyle(doc.documentElement).zoom) || 1;
+}

@@ -3,7 +3,7 @@
 // botõezinhos do palco e do topo: duas colunas no computador e no tablet, uma
 // lista que sobe de baixo no celular.
 
-import { dom, state, bp } from './state.js';
+import { dom, state, bp, pageZoom } from './state.js';
 import { icon } from './icons.js';
 import { toggleLayout, toggleStrip, toggleNoVideo, toggleFollowSpeaker, getPref, isFocused } from './layout.js';
 import { toggleCinemaMode, copyRoomLink, spawnReaction, showToast } from './controls.js';
@@ -113,7 +113,7 @@ function showPop(which) {
     // não deixa sair da tela (no tablet o "Mais" fica perto da beirada)
     const r = el.getBoundingClientRect();
     const dx = r.right > innerWidth - 12 ? innerWidth - 12 - r.right : r.left < 12 ? 12 - r.left : 0;
-    if (dx) el.style.translate = `${dx}px 0`;
+    if (dx) el.style.translate = `${dx / pageZoom()}px 0`;
   }
   syncScrim();
 }

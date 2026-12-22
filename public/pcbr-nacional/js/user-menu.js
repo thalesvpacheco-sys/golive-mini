@@ -7,7 +7,7 @@
 // linha da lista, e segurando o dedo no quadro (celular não tem botão direito).
 // É um popover nativo: fica na camada de cima, inclusive na tela cheia.
 
-import { dom, state, bp } from './state.js';
+import { dom, state, bp, pageZoom } from './state.js';
 import { applyVolumes, updateTile, renderParticipantsList, escapeHtml, initialOf, avatarClass } from './participants.js';
 import { saveVolumes } from './volumes.js';
 import { focusTile, unfocus, isFocusedKey, isFloating, isAloneFloat, toggleFloating, tileKey, getPref, setPref } from './layout.js';
@@ -132,9 +132,11 @@ export function openUserMenu(peerId, key, x, y) {
     return;
   }
   // no ponto do clique, mas sem vazar pra fora da janela
+  // x, y e as medidas vêm da tela (já com o zoom); o estilo leva px sem zoom
+  const z = pageZoom();
   const { width, height } = menu.getBoundingClientRect();
-  menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - width - 8))}px`;
-  menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - height - 8))}px`;
+  menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - width - 8)) / z}px`;
+  menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - height - 8)) / z}px`;
 }
 
 function openFromEvent(peerId, key, e) {
@@ -182,7 +184,7 @@ export function initUserMenu() {
     const row = e.target.closest('.person[data-peer-id]');
     if (!row) return;
     const r = row.getBoundingClientRect();
-    openUserMenu(row.dataset.peerId, null, r.right - 300, r.bottom + 4);
+    openUserMenu(row.dataset.peerId, null, r.right - 300 * pageZoom(), r.bottom + 4);
   });
   dom.tiles.addEventListener('contextmenu', (e) => {
     // o menu mora na página: com o palco na janela separada ele abriria

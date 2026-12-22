@@ -11,7 +11,7 @@
 // ampliada, aponta); 2 cliques = tela cheia (2 de novo: volta tudo ao normal).
 // Botão direito, ⋯ ou segurar o dedo abre o menu da pessoa (user-menu.js).
 
-import { dom, state, bp } from './state.js';
+import { dom, state, bp, pageZoom } from './state.js';
 import { enterFull, exitFull, isFull } from './fullscreen.js';
 import { isPoppedOut } from './popout.js';
 
@@ -354,6 +354,7 @@ function startFloatDrag(e, el) {
   const start = el.getBoundingClientRect();
   const offX = e.clientX - start.left;
   const offY = e.clientY - start.top;
+  const z = pageZoom(dom.tiles.ownerDocument);
   let moved = false;
   el.setPointerCapture(e.pointerId);
   el.classList.add('dragging');
@@ -361,7 +362,7 @@ function startFloatDrag(e, el) {
   const move = (ev) => {
     if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return;
     moved = true;
-    el.style.translate = `${Math.round(ev.clientX - box.left - offX)}px ${Math.round(ev.clientY - box.top - offY)}px`;
+    el.style.translate = `${Math.round((ev.clientX - box.left - offX) / z)}px ${Math.round((ev.clientY - box.top - offY) / z)}px`;
   };
   const end = () => {
     el.removeEventListener('pointermove', move);
@@ -389,11 +390,12 @@ function startFloatResize(e, el) {
   e.stopPropagation();
   const handle = e.target.closest('.tile-resize');
   handle.setPointerCapture(e.pointerId);
-  const startW = el.getBoundingClientRect().width;
+  const z = pageZoom(dom.tiles.ownerDocument);
+  const startW = el.getBoundingClientRect().width / z;
   const left = entry.corner.endsWith('l');
   dom.tiles.classList.add('resizing');
   const move = (ev) => {
-    const dx = ev.clientX - e.clientX;
+    const dx = (ev.clientX - e.clientX) / z;
     entry.w = startW + (left ? dx : -dx);
     requestLayout();
   };
@@ -413,9 +415,10 @@ function startStripResize(e) {
   const handle = dom.stripHandle;
   handle.setPointerCapture(e.pointerId);
   const box = dom.tiles.getBoundingClientRect();
+  const z = pageZoom(dom.tiles.ownerDocument);
   dom.tiles.classList.add('resizing');
   const move = (ev) => {
-    prefs.stripH = box.bottom - ev.clientY - 6;
+    prefs.stripH = (box.bottom - ev.clientY) / z - 6;
     requestLayout();
   };
   const end = () => {
