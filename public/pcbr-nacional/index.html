@@ -189,7 +189,9 @@
             <div class="chat pc-scroll" id="chat-list" aria-live="polite"></div>
             <button type="button" class="jump" id="chat-jump" hidden><i data-icon="arrow-down"></i><span>Novas mensagens</span></button>
           </div>
+          <div class="figs" id="figs" role="dialog" aria-label="Figurinhas" hidden></div>
           <form class="composer" id="chat-form">
+            <button type="button" class="pc-btn pc-btn--ghost pc-btn--icon composer__fig" id="fig-btn" aria-label="Figurinhas" aria-expanded="false" aria-controls="figs"><i data-icon="sticker"></i></button>
             <label class="sr-only" for="chat-input">Mensagem</label>
             <input class="pc-input" id="chat-input" placeholder="Escreva uma mensagem" autocomplete="off" maxlength="500">
             <button type="submit" class="pc-btn pc-btn--primary pc-btn--icon" aria-label="Enviar"><i data-icon="send-horizontal"></i></button>

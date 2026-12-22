@@ -11,6 +11,7 @@
 import { dom, state } from './state.js';
 import { showToast } from './controls.js';
 import { t, lang } from './i18n.js';
+import { stickerText } from './stickers.js';
 import { nearBottom, toBottom, setTab, onTabChange } from './chat.js';
 
 const ATA_MAX = 200; // linhas na tela; o .txt baixado tem todas
@@ -132,7 +133,7 @@ function addLine(name, text, own = false, chat = false) {
 // Mensagem do chat entra na ata junto com as falas (link e decisão digitada
 // também são parte da reunião) — só enquanto a transcrição está ligada.
 export function recordChat({ name, text, own = false }) {
-  if (tr.on) addLine(name, text, own, true);
+  if (tr.on) addLine(name, stickerText(text), own, true);
 }
 
 function createRecognition() {

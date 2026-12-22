@@ -10,6 +10,7 @@ import { dom, state } from './state.js';
 import { escapeHtml } from './participants.js';
 import { isPanelOpen, onPanelsChange } from './panels.js';
 import { playSound } from './sounds.js';
+import { STICKERS, parseSticker, stickerToken } from './stickers.js';
 
 const CHAT_MAX = 300;
 let tab = 'chat';
@@ -30,7 +31,12 @@ export function appendChatMessage({ name, text, own }) {
   const stick = own || nearBottom(box);
   const el = document.createElement('div');
   el.className = own ? 'msg msg--me' : 'msg';
-  el.innerHTML = `<div class="msg__meta">${own ? '' : `<span class="msg__who">${escapeHtml(name || '')}</span>`}<span class="msg__time">${hhmm()}</span></div><p class="msg__text">${escapeHtml(text)}</p>`;
+  const fig = parseSticker(text);
+  const body = fig
+    ? `<img class="msg__fig" src="${fig.src}" alt="${escapeHtml(fig.alt)}" title="${escapeHtml(fig.alt)}" width="120" height="120" loading="lazy">`
+    : `<p class="msg__text">${escapeHtml(text)}</p>`;
+  if (fig) el.classList.add('msg--fig');
+  el.innerHTML = `<div class="msg__meta">${own ? '' : `<span class="msg__who">${escapeHtml(name || '')}</span>`}<span class="msg__time">${hhmm()}</span></div>${body}`;
   box.append(el);
   while (box.children.length > CHAT_MAX) box.firstElementChild.remove();
   if (stick) {
@@ -89,6 +95,28 @@ export function initChat({ onSend }) {
   dom.chatJump.addEventListener('click', () => { toBottom(dom.chatMessages, true); clearUnseen(); });
   dom.tabChat.addEventListener('click', () => setTab('chat'));
   dom.tabAta.addEventListener('click', () => setTab('ata'));
+  // figurinhas: a grade abre em cima da caixa de mensagem
+  const figs = document.getElementById('figs');
+  const figBtn = document.getElementById('fig-btn');
+  const setFigs = (open) => {
+    if (open && !figs.childElementCount) {
+      figs.innerHTML = `<p class="figs__head">Figurinhas</p><div class="figs__grid">${STICKERS.map((s) => `<button type="button" class="figs__item" data-fig="${s.id}" title="${escapeHtml(s.alt)}"><img src="${s.src}" alt="${escapeHtml(s.alt)}" width="72" height="72"></button>`).join('')}</div>`;
+    }
+    figs.hidden = !open;
+    figBtn.setAttribute('aria-expanded', String(open));
+  };
+  figBtn.addEventListener('click', () => setFigs(figs.hidden));
+  figs.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fig]');
+    if (!b) return;
+    onSend(stickerToken(b.dataset.fig));
+    setFigs(false);
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!figs.hidden && !e.target.closest('#figs, #fig-btn')) setFigs(false);
+  });
+  figs.addEventListener('keydown', (e) => { if (e.key === 'Escape') { setFigs(false); figBtn.focus(); } });
+
   dom.chatForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = dom.chatInput.value.trim();
