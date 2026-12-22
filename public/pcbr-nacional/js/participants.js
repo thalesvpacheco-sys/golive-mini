@@ -46,7 +46,8 @@ export function renderParticipantsList() {
           ${p.hand ? `<span class="is-alert" aria-label="mão levantada">${icon('hand')}</span>` : ''}
           ${ata}
           ${p.muted ? `<span aria-label="silenciado pra você">${icon('volume-x')}</span>` : ''}
-          <span class="${p.mic ? '' : 'is-alert'}" aria-label="${p.mic ? 'microfone ligado' : 'mudo'}">${icon(p.mic ? 'mic' : 'mic-off')}</span>
+          <span class="pc-meter person__meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="person__mic${p.mic ? '' : ' is-alert'}" aria-label="${p.mic ? 'microfone ligado' : 'mudo'}">${icon(p.mic ? 'mic' : 'mic-off')}</span>
           <span aria-label="${camOn ? 'câmera ligada' : 'sem vídeo'}">${icon(camOn ? 'video' : 'video-off')}</span>
         </span>
         <span class="person__more" aria-hidden="true">${icon('ellipsis')}</span>
@@ -130,7 +131,7 @@ function buildCamTile(peerId, color, name, isLocal) {
     <span class="${avatarClass({ color })} pc-avatar--lg tile-avatar">${escapeHtml(initialOf(name))}</span>
     <span class="pc-tile__flag tile-hand">${icon('hand')}<span>Mão levantada</span></span>
     <span class="pc-tile__name"><span class="tile-mic" aria-label="mudo">${icon('mic-off')}</span><span class="tile-silenced" aria-label="silenciado pra você">${icon('volume-x')}</span><span class="tile-name">${escapeHtml(isLocal ? `${name} (você)` : name)}</span></span>
-    <span class="pc-tile__talk" aria-label="falando">${icon('audio-lines')}</span>
+    <span class="pc-tile__talk pc-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
     <span class="tile-status" hidden>${t('status.connectionLost')}</span>
     ${tileButtons(name)}
   `;

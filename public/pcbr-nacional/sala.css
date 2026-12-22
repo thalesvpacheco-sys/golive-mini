@@ -156,11 +156,22 @@ body.in-room .toasts { top: calc(72px + var(--s-6)); }
 .tile .pc-avatar--lg { width: var(--av, 96px); height: var(--av, 96px); font-size: calc(var(--av, 96px) * .4); }
 .tile.locally-muted video { opacity: .55; }
 
-.tile.speaking:not(.mic-off)::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--pc-red-600); animation: falar 1.4s var(--ease) infinite; pointer-events: none; }
-@keyframes falar { 0%, 100% { box-shadow: inset 0 0 0 3px var(--pc-red-600); } 50% { box-shadow: inset 0 0 0 5px rgba(179, 40, 45, .55); } }
-.pc-tile__talk { position: absolute; right: var(--s-3); bottom: var(--s-3); display: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--r-sm); background: var(--pc-red-600); color: var(--pc-white); }
-.tile.speaking:not(.mic-off) .pc-tile__talk { display: inline-flex; }
-.pc-tile__talk svg.lucide { width: 18px; height: 18px; }
+.tile.is-talking:not(.mic-off)::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--pc-red-600); pointer-events: none; }
+/* medidor de som (js/meter.js): barras que seguem a voz de verdade */
+.pc-meter { display: none; align-items: center; justify-content: center; gap: 3px; }
+.pc-meter.is-on { display: inline-flex; }
+.pc-meter i { display: block; width: 3px; height: 16px; border-radius: 2px; background: currentColor; transform: scaleY(.18); transition: transform 70ms linear; }
+.pc-tile__talk { position: absolute; right: var(--s-3); bottom: var(--s-3); width: 32px; height: 32px; border-radius: var(--r-sm); background: var(--pc-red-600); color: var(--pc-white); }
+.tile.mic-off .pc-tile__talk { display: none; }
+.tile.is-small .pc-tile__talk { right: var(--s-2); bottom: var(--s-2); width: 26px; height: 26px; gap: 2px; }
+.tile.is-small .pc-tile__talk i { height: 12px; width: 2.5px; }
+.person__state > .pc-meter:not(.is-on) { display: none; }
+.person__meter { width: 18px; height: 18px; color: var(--pc-red-600); gap: 2px; }
+.person__meter i { height: 14px; width: 2.5px; }
+.person__meter.is-on + .person__mic { display: none; }
+/* seu volume no botão do microfone: um traço que cresce com a voz */
+#mic-btn::before, .pc-ctl[data-proxy="mic"]::before { content: ""; position: absolute; left: 22%; right: 22%; bottom: 5px; height: 3px; border-radius: 2px; background: var(--pc-red-600); transform: scaleX(var(--lv, 0)); transition: transform 80ms linear; pointer-events: none; }
+#mic-btn.is-off::before, .pc-ctl[data-proxy="mic"].is-off::before { display: none; }
 .tile-hand { display: none !important; }
 .tile.hand-raised .tile-hand { display: inline-flex !important; }
 .tile-mic, .tile-silenced { display: none; }
@@ -388,7 +399,6 @@ body.in-room .toasts { top: calc(72px + var(--s-6)); }
   .stage { padding: 0 var(--s-2) var(--s-2); }
   .pc-tile__name { left: var(--s-2); bottom: var(--s-2); height: 28px; padding: 0 var(--s-2); }
   .pc-tile__flag { top: var(--s-2); left: var(--s-2); }
-  .tile.speaking:not(.mic-off) .pc-tile__talk { display: none; }
   body.in-room .toasts { top: calc(60px + 52px + var(--s-2)); width: calc(100% - 16px); max-width: none; }
   .toasts, .stage > .toasts { width: calc(100% - 16px); max-width: none; }
   .pc-toast { width: 100%; }
