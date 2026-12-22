@@ -26,42 +26,50 @@
 
 <!-- ================= ENTRADA ================= -->
 <main class="entry" id="tela-entrada" hidden>
+  <!-- Computador: a montagem do Thales no montador (tela de 1600×1000 que
+       acompanha o tamanho da janela). Celular e tablet em pé: a variação P3
+       (foto do ato com Lênin em cima, folha branca com o formulário). -->
   <section class="entry__brand">
+    <picture class="entry__fig">
+      <source media="(max-width: 899px)" srcset="/pcbr-nacional/img/lenin.webp">
+      <img src="/pcbr-nacional/img/marx-engels.webp" alt="" aria-hidden="true">
+    </picture>
     <div class="entry__logos">
       <img src="/pcbr-nacional/logos/pcbr-branco.svg" alt="PCBR">
       <img src="/pcbr-nacional/logos/ujc-branco.svg" alt="UJC">
     </div>
-    <div class="entry__hero">
-      <h1 class="pc-display"><span>Centro de</span><span class="pc-faixa">reunião</span></h1>
-      <p class="entry__lead">Reuniões do partido direto no navegador.</p>
-      <ul class="entry__points">
-        <li><i data-icon="check"></i>Sem baixar nada</li>
-        <li><i data-icon="check"></i>Sem criar conta</li>
-        <li><i data-icon="check"></i>Só entra quem tem o link</li>
-      </ul>
-    </div>
-    <p class="pc-overline entry__foot">PCBR Nacional</p>
+    <p class="entry__name" aria-hidden="true">Centro de reunião</p>
+    <ul class="entry__points">
+      <li><i data-icon="check"></i>Sem baixar nada</li>
+      <li><i data-icon="check"></i>Sem criar conta</li>
+      <li><i data-icon="check"></i>Só entra quem tem o link</li>
+    </ul>
+    <h1 class="entry__mark"><span class="entry__over">Centro de reunião</span><span class="entry__line"><span class="entry__big">PCBR</span> <span class="entry__sub">em Goiânia e Região Metropolitana</span></span></h1>
   </section>
 
   <section class="entry__side">
+    <span class="entry__grip" aria-hidden="true"></span>
     <form class="entry__form" id="join-form" novalidate>
       <div class="entry__title">
         <p class="pc-overline pc-overline--red">Você foi convidado</p>
-        <h2 class="pc-h1">Entrar na reunião</h2>
+        <h2>Entrar na reunião</h2>
       </div>
-      <div class="pc-field">
-        <label class="pc-label" for="name-input">Seu nome</label>
-        <input class="pc-input" id="name-input" autocomplete="name" placeholder="Como o pessoal te chama" maxlength="40">
+      <div class="entry__row">
+        <div class="pc-field">
+          <label class="pc-label" for="name-input">Seu nome</label>
+          <input class="pc-input" id="name-input" autocomplete="name" placeholder="Como o pessoal te chama" maxlength="40">
+        </div>
+        <div class="pc-field">
+          <label class="pc-label" for="room-input">Sala</label>
+          <input class="pc-input" id="room-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="nome-da-sala" maxlength="40">
+        </div>
+        <button class="pc-btn pc-btn--primary pc-btn--lg" type="submit" id="join-btn"><span>Entrar na sala</span><i data-icon="arrow-right"></i></button>
       </div>
-      <div class="pc-field">
-        <label class="pc-label" for="room-input">Sala</label>
-        <input class="pc-input" id="room-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="nome-da-sala" maxlength="40">
+      <div class="entry__foot">
         <span class="pc-hint" id="room-hint"></span>
+        <div class="entry__or">ou</div>
+        <button class="pc-btn pc-btn--secondary" type="button" id="create-room-btn">Criar uma sala nova</button>
       </div>
-      <button class="pc-btn pc-btn--primary pc-btn--lg" type="submit" id="join-btn"><span>Entrar na sala</span><i data-icon="arrow-right"></i></button>
-      <div class="entry__or">ou</div>
-      <button class="pc-btn pc-btn--secondary" type="button" id="create-room-btn">Criar uma sala nova</button>
-      <div class="entry__note"><i data-icon="mic"></i><span>Você entra com microfone e câmera desligados. O navegador só pede permissão quando você ligar um deles.</span></div>
     </form>
   </section>
 </main>

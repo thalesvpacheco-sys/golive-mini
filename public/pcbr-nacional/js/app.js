@@ -2,7 +2,7 @@
 // Os módulos são uma cópia dos da Toca (public/js), adaptados pra tela do
 // partido — a Toca não carrega nada daqui e continua igual.
 
-import { dom, state, bp } from './state.js';
+import { dom, state, bp, pageZoom } from './state.js';
 import { hydrateIcons } from './icons.js';
 import { toggleMic, toggleCamera, toggleHand, spawnPointerPing, renderBar } from './controls.js';
 import { initDevices } from './devices.js';
@@ -123,6 +123,15 @@ initMenus();
 initShortcuts();
 initTranscript();
 initMeter();
+
+// Entrada no computador: a montagem é uma tela de 1600×1000 que acompanha a
+// janela inteira (o CSS usa zoom: var(--k) em cada peça).
+function fitEntry() {
+  const k = Math.min(window.innerWidth / 1600, window.innerHeight / 1000) / pageZoom();
+  dom.joinSection.style.setProperty('--k', k.toFixed(4));
+}
+window.addEventListener('resize', fitEntry);
+fitEntry();
 initUserMenu();
 initDevices();
 initRoom();
