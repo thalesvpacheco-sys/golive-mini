@@ -2,7 +2,7 @@
    PCBR Nacional — design system (tema branco)
    Tokens + componentes base do centro de reunião.
    Vira o public/pcbr-nacional/marca.css quando o visual for aprovado.
-   Fonte: Jost (Google Fonts), pesos 400 · 500 · 700. Ícones: Lucide 1.95 (traço 2px).
+   Fonte: Jost (Google Fonts), pesos 400 · 450 · 600 (variável). Ícones: Lucide 1.95 (traço 1,75px).
    ========================================================================== */
 
 :root {
@@ -49,8 +49,8 @@
   --fs-4xl: 2.5rem;         /* 40 */
   --fs-display: clamp(3rem, 6.2vw, 5.75rem); /* 48–92 · chamada da entrada */
   --fw-regular: 400;
-  --fw-medium: 500;
-  --fw-bold: 700;           /* só chamada, título de tela e número da fila */
+  --fw-medium: 450;          /* Jost variável: 500 pesava em botão e nome */
+  --fw-bold: 600;           /* só chamada, título de tela e número da fila (700 ficava duro) */
   --lh-display: 0.95;
   --lh-heading: 1.2;
   --lh-body: 1.5;
@@ -91,7 +91,7 @@ body.pc {
 :where(.pc) :where(button, input, select, textarea) { font: inherit; color: inherit; }
 :where(.pc) button { cursor: pointer; }
 .pc :focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
-.pc svg.lucide { width: 1.25em; height: 1.25em; stroke-width: 2; flex-shrink: 0; }
+.pc svg.lucide { width: 1.25em; height: 1.25em; stroke-width: 1.75; flex-shrink: 0; }
 .pc .num { font-variant-numeric: tabular-nums; }
 :where(.pc) :where(b, strong) { font-weight: var(--fw-medium); }  /* negrito do navegador (700) fica pesado demais */
 /* Área que rola por dentro: o scroll não "vaza" pra página nem puxa a tela junto */
@@ -121,8 +121,8 @@ body.pc {
 .pc-btn--lg { min-height: 56px; padding: 0 var(--s-6); font-size: var(--fs-lg); }
 .pc-btn--primary { background: var(--c-action); color: var(--c-on-action); }
 .pc-btn--primary:hover { background: var(--c-action-hover); }
-.pc-btn--secondary { background: var(--c-surface); color: var(--c-text); border-color: var(--c-text); }
-.pc-btn--secondary:hover { background: var(--c-bg); }
+.pc-btn--secondary { background: var(--c-surface); color: var(--c-text); border-color: var(--c-line-strong); }
+.pc-btn--secondary:hover { background: var(--c-bg); border-color: var(--c-text); }
 .pc-btn--ghost { background: transparent; color: var(--c-text); }
 .pc-btn--ghost:hover { background: var(--c-bg); }
 .pc-btn--icon { width: var(--tap); padding: 0; }
@@ -178,7 +178,7 @@ body.pc {
 
 /* ---------- Aviso (toast em faixa) ---------- */
 .pc-toast { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); background: var(--pc-ink); color: var(--pc-white); box-shadow: var(--sh-3); border-radius: var(--r-faixa); }
-.pc-toast__text { font-size: var(--fs-md); font-weight: var(--fw-medium); letter-spacing: var(--tr-caps); text-transform: uppercase; }
+.pc-toast__text { font-size: var(--fs-md); font-weight: var(--fw-medium); }
 .pc-toast .pc-btn { min-height: 40px; padding: 0 var(--s-4); font-size: var(--fs-sm); }
 .pc-toast .pc-btn--ghost { color: var(--pc-white); }
 .pc-toast .pc-btn--ghost:hover { background: rgba(255, 255, 255, .12); }

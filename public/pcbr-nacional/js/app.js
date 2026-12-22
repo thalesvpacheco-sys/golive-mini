@@ -14,7 +14,7 @@ import { initFullscreen } from './fullscreen.js';
 import { initShortcuts } from './shortcuts.js';
 import { initLayout, videoContentRect, requestLayout } from './layout.js';
 import { initPopout } from './popout.js';
-import { togglePanel, setPanel, resetPanels, fitPanels } from './panels.js';
+import { togglePanel, setPanel, resetPanels, fitPanels, closePanels } from './panels.js';
 import { initTranscript, recordChat } from './transcript.js';
 import { initMenus, closePops, syncScrim } from './menus.js';
 import { closeUserMenu } from './user-menu.js';
@@ -103,10 +103,14 @@ let lastBp = bp();
 window.addEventListener('resize', () => {
   const now = bp();
   if (now === lastBp) return;
+  const wasDesk = lastBp === 'desk';
   lastBp = now;
   closePops();
   closeUserMenu();
-  fitPanels();
+  // no computador os painéis ficam ao lado; fora dele cobrem o palco
+  if (now === 'desk') resetPanels();
+  else if (wasDesk) closePanels();
+  else fitPanels();
   renderBar();
   syncScrim();
   requestLayout();
