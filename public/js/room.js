@@ -25,10 +25,15 @@ const ROOM_ID_PATTERN = /^[a-zA-Z0-9_-]{1,40}$/;
 // ---------- pre-fill: link de convite (?room=) tem prioridade, senao ultima sala usada ----------
 // nome também fica salvo (vocês são sempre as mesmas duas pessoas entrando,
 // não faz sentido digitar o nome de novo toda vez).
+// endereço com identidade própria (ex: /pcbr-nacional): as salas dele são
+// separadas das da Toca, e a última sala usada também
+const SPACE = document.documentElement.dataset.space;
+const LAST_ROOM_KEY = SPACE ? `golive-last-room:${SPACE}` : 'golive-last-room';
+
 (function prefillJoinForm() {
   const params = new URLSearchParams(location.search);
   const fromLink = params.get('room');
-  const lastRoom = localStorage.getItem('golive-last-room');
+  const lastRoom = localStorage.getItem(LAST_ROOM_KEY);
   dom.roomInput.value = fromLink || lastRoom || '';
   dom.nameInput.value = localStorage.getItem('golive-last-name') || '';
   (dom.nameInput.value ? dom.roomInput : dom.nameInput).focus();
@@ -72,7 +77,7 @@ async function fetchToken() {
   const res = await fetch('/api/livekit-token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ roomId: state.roomId, name: state.myName }),
+    body: JSON.stringify({ roomId: state.roomId, name: state.myName, space: SPACE }),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || !body.token) throw new Error(body.message || '');
@@ -220,7 +225,7 @@ async function joinRoom() {
   // microfone/câmera/saída escolhidos numa chamada anterior (se ainda plugados)
   const devices = await savedDevices();
 
-  localStorage.setItem('golive-last-room', state.roomId);
+  localStorage.setItem(LAST_ROOM_KEY, state.roomId);
   if (typedName) localStorage.setItem('golive-last-name', typedName);
 
   // Entra sem pedir câmera nem mic: o navegador só pergunta quando a pessoa

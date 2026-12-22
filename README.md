@@ -108,6 +108,24 @@ No ar em **https://toca.usagi.com.br**.
   `toca` → `golive-mini.onrender.com`. No Render, o domínio está em
   *Settings → Custom Domains*, e o HTTPS é automático.
 
+### Endereço próprio: /pcbr-nacional
+
+`https://toca.usagi.com.br/pcbr-nacional` é o mesmo app com outra
+identidade, provisório até o PCBR Nacional ter hospedagem e domínio dele.
+Não precisa mexer em Render, DNS nem LiveKit: sobe junto com a Toca.
+
+- A página fica em `public/pcbr-nacional/` (cópia do `index.html` +
+  `marca.css` com cores, logo e layout). JS e CSS base são os da Toca,
+  então tem todas as funções.
+- Salas separadas: por dentro a sala vira `pcbr-nacional:<sala>`, então
+  ninguém cai na sala da Toca e vice-versa.
+- Fora da pesquisa: `noindex` na página e no cabeçalho. Só entra quem tem o
+  link (não é senha).
+- O teste `página do PCBR tem todos os elementos da Toca` trava se a cópia
+  perder algum elemento que o JS usa.
+- Novo endereço desse tipo: copiar a pasta, trocar o `data-space` e incluir
+  o nome em `SPACES` no `server.js`.
+
 ### Alternativa: VPS própria
 
 Se um dia quiserem sair do Render: uma VPS roda o app e o Caddy (HTTPS

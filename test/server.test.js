@@ -8,6 +8,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
+const fs = require('node:fs');
 const { io } = require('socket.io-client');
 
 const PORT = 3990 + Math.floor(Math.random() * 9);
@@ -33,11 +34,11 @@ function stopServer() {
   });
 }
 
-async function token(roomId, name) {
+async function token(roomId, name, space) {
   const res = await fetch(`${URL}/api/livekit-token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ roomId, name }),
+    body: JSON.stringify({ roomId, name, space }),
   });
   return { status: res.status, body: await res.json() };
 }
@@ -80,6 +81,51 @@ test('sala inválida é recusada', async () => {
   const { status, body } = await token('sala com espaço', 'Ana');
   assert.equal(status, 400);
   assert.equal(body.message, 'Sala inválida.');
+});
+
+test('PCBR: salas separadas das da Toca, e o chat também', async () => {
+  const toca = await token('reuniao', 'Ana');
+  const pcbr = await token('Reuniao', 'Beto', 'pcbr-nacional');
+  assert.equal(pcbr.status, 200);
+  assert.equal(decode(pcbr.body.token).video.room, 'pcbr-nacional:reuniao');
+  assert.notEqual(decode(toca.body.token).video.room, decode(pcbr.body.token).video.room);
+
+  const a = client(toca.body.ticket);
+  const b = client(pcbr.body.ticket);
+  const c = client((await token('reuniao', 'Caio', 'pcbr-nacional')).body.ticket);
+  await wait(400);
+  a.s.emit('chat-message', { text: 'só na Toca' });
+  b.s.emit('chat-message', { text: 'só no PCBR' });
+  await wait(300);
+  const texts = (x) => x.events.filter(([e]) => e === 'chat-message').map(([, d]) => d.text);
+  assert.deepEqual(texts(c), ['só no PCBR']);
+  assert.deepEqual(texts(b), []);
+});
+
+test('endereço que não existe é recusado', async () => {
+  const { status, body } = await token('reuniao', 'Ana', 'outra-coisa');
+  assert.equal(status, 400);
+  assert.equal(body.message, 'Endereço inválido.');
+});
+
+test('/pcbr-nacional abre e fica fora da pesquisa; a Toca não', async () => {
+  const pcbr = await fetch(`${URL}/pcbr-nacional/`);
+  assert.equal(pcbr.status, 200);
+  assert.equal(pcbr.headers.get('x-robots-tag'), 'noindex, nofollow');
+  assert.match(await pcbr.text(), /data-space="pcbr-nacional"/);
+  const semBarra = await fetch(`${URL}/pcbr-nacional`, { redirect: 'manual' });
+  assert.equal(semBarra.headers.get('location'), '/pcbr-nacional/');
+  const toca = await fetch(URL);
+  assert.equal(toca.headers.get('x-robots-tag'), null);
+});
+
+// sem downgrade: o JS é o mesmo da Toca, então a página do PCBR precisa ter
+// todo elemento (id) que a da Toca tem, mesmo com outro layout
+test('página do PCBR tem todos os elementos da Toca', () => {
+  const ids = (file) => new Set([...fs.readFileSync(path.join(__dirname, '..', 'public', file), 'utf8').matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  const pcbr = ids('pcbr-nacional/index.html');
+  const faltando = [...ids('index.html')].filter((id) => !pcbr.has(id));
+  assert.deepEqual(faltando, []);
 });
 
 test('chat: nome vem do servidor e quem não tem passe não lê nem manda', async () => {

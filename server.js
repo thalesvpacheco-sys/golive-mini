@@ -13,6 +13,10 @@ const PORT = process.env.PORT || 3000;
 const ROOM_ID_PATTERN = /^[a-zA-Z0-9_-]{1,40}$/;
 const MAX_NAME_LENGTH = 40;
 const MAX_ROOM_SIZE = Number(process.env.MAX_ROOM_SIZE) || 30;
+// Endereços com identidade própria (public/<espaço>/): mesmo app, outra cara.
+// As salas de cada espaço ficam separadas das da Toca ("espaço:sala" por dentro;
+// ':' não vale num ID digitado, então ninguém cai na sala do outro sem querer).
+const SPACES = new Set(['pcbr-nacional']);
 
 const { LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET } = process.env;
 const livekitConfigured = Boolean(LIVEKIT_URL && LIVEKIT_API_KEY && LIVEKIT_API_SECRET);
@@ -36,10 +40,23 @@ const io = new Server(server);
 // pediria uma reescrita maior do front que não vale a pena agora).
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: '2kb' }));
+// espaços próprios são só por link: fora da pesquisa
+app.use([...SPACES].map((space) => `/${space}`), (req, res, next) => {
+  res.set('X-Robots-Tag', 'noindex, nofollow');
+  next();
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 function isValidRoomId(roomId) {
   return typeof roomId === 'string' && ROOM_ID_PATTERN.test(roomId);
+}
+
+// nome da sala por dentro (LiveKit e Socket.io): "sala" na Toca, "espaço:sala" nos outros
+function isValidRoomKey(key) {
+  if (typeof key !== 'string') return false;
+  const [space, roomId, extra] = key.split(':');
+  if (roomId === undefined) return isValidRoomId(space);
+  return extra === undefined && SPACES.has(space) && isValidRoomId(roomId);
 }
 
 function sanitizeName(name) {
@@ -89,8 +106,11 @@ async function roomSize(roomId) {
 app.post('/api/livekit-token', rateLimit({ windowMs: 60_000, max: 30 }), async (req, res) => {
   const { name } = req.body || {};
   // mesma regra do navegador: o ID da sala não diferencia maiúscula
-  const roomId = typeof req.body?.roomId === 'string' ? req.body.roomId.toLowerCase() : '';
-  if (!isValidRoomId(roomId)) return res.status(400).json({ message: 'Sala inválida.' });
+  const typed = typeof req.body?.roomId === 'string' ? req.body.roomId.toLowerCase() : '';
+  if (!isValidRoomId(typed)) return res.status(400).json({ message: 'Sala inválida.' });
+  const space = req.body?.space;
+  if (space !== undefined && !SPACES.has(space)) return res.status(400).json({ message: 'Endereço inválido.' });
+  const roomId = space ? `${space}:${typed}` : typed;
   if (!roomService) return res.status(503).json({ message: 'Servidor de mídia não configurado.' });
 
   if ((await roomSize(roomId)) >= MAX_ROOM_SIZE) {
@@ -126,7 +146,7 @@ io.on('connection', (socket) => {
   // sala, identidade e nome vêm do passe assinado, não do que o cliente diz
   socket.on('join-room', ({ ticket, transcribing } = {}) => {
     const pass = readTicket(ticket);
-    if (!pass || !isValidRoomId(pass.roomId) || socket.data.roomId) return;
+    if (!pass || !isValidRoomKey(pass.roomId) || socket.data.roomId) return;
     const { roomId } = pass;
     // ninguém conectado nessa sala ainda = o servidor não sabe o estado dela
     // (acabou de reiniciar, ex: deploy no meio da chamada). Aí vale o que o
