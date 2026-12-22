@@ -55,7 +55,9 @@ function render(p) {
   if (isCam && !p.isLocal && p.cam) h += item('hide-video', p.videoHidden ? 'eye' : 'eye-off', p.videoHidden ? 'Mostrar o vídeo' : 'Esconder o vídeo', 'Economiza internet; só pra você');
   if (isCam && p.isLocal) {
     h += item('mirror', 'flip-horizontal-2', 'Espelhar minha câmera', 'Só muda pra você', getPref('mirrorSelf'));
-    h += item('hide-self', 'eye-off', 'Esconder meu quadro', 'Você continua aparecendo pros outros', getPref('hideSelf'));
+    h += getPref('hideSelf')
+      ? item('hide-self', 'eye', 'Mostrar meu quadro', 'Seu quadro volta pra sua tela')
+      : item('hide-self', 'eye-off', 'Esconder meu quadro', 'Some só da sua tela; os outros continuam te vendo');
   }
   dom.userMenu.innerHTML = h;
 }
@@ -113,8 +115,23 @@ function runAction(action) {
       renderParticipantsList();
       break;
     case 'hide-self':
-      setPref('hideSelf', !getPref('hideSelf'));
+      toggleHideSelf();
       break;
+  }
+}
+
+// Esconder o próprio quadro é só pra você. Sempre avisa e oferece o caminho
+// de volta (que também fica no Mais, no cartão do palco e no seu menu).
+export function toggleHideSelf() {
+  const hide = !getPref('hideSelf');
+  setPref('hideSelf', hide);
+  if (hide) {
+    showToast('Seu quadro sumiu só da sua tela. Os outros continuam te vendo.', {
+      id: 'hide-self', icon: 'eye-off', holdMs: 8000,
+      actions: [{ label: 'Mostrar de novo', primary: true, run: () => toggleHideSelf() }],
+    });
+  } else {
+    showToast('Seu quadro voltou', { id: 'hide-self', icon: 'eye' });
   }
 }
 

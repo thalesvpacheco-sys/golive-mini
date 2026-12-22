@@ -194,10 +194,14 @@ function renderEmpty(alone, nothingDocked) {
   const show = nothingDocked;
   dom.stageEmpty.hidden = !show;
   if (!show) return;
+  const selfBtn = document.getElementById('empty-self');
+  if (selfBtn) selfBtn.hidden = !prefs.hideSelf;
   dom.stageEmpty.dataset.kind = alone ? 'alone' : 'novideo';
   if (alone) {
     dom.emptyTitle.innerHTML = 'Só você <span class="pc-faixa">por aqui</span>';
-    dom.emptyText.textContent = 'Mande o link no grupo pro pessoal entrar. Quando alguém chegar, aparece aqui.';
+    dom.emptyText.textContent = prefs.hideSelf
+      ? 'Seu quadro está escondido só pra você. Mande o link no grupo pro pessoal entrar.'
+      : 'Mande o link no grupo pro pessoal entrar. Quando alguém chegar, aparece aqui.';
   } else {
     dom.emptyTitle.innerHTML = 'Ninguém <span class="pc-faixa">com vídeo</span>';
     dom.emptyText.textContent = 'O quadro de quem está sem câmera está desligado. Dá pra ligar de novo no Mais.';

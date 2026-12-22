@@ -16,7 +16,7 @@ import { renderDevices } from './devices.js';
 import { getQuality, setQuality } from './quality.js';
 import { applyQualityNow } from './screen-share.js';
 import { onNetworkSample } from './network-stats.js';
-import { closeUserMenu } from './user-menu.js';
+import { closeUserMenu, toggleHideSelf } from './user-menu.js';
 
 const canShare = () => !!navigator.mediaDevices?.getDisplayMedia;
 
@@ -25,6 +25,7 @@ const MENU = [
   { col: 1, id: 'layout', icon: 'layout-grid', t: 'Mudar o jeito de ver', d: () => (isFocused() ? 'Agora: destaque. Volta pra grade' : 'Agora: grade. Põe alguém em destaque'), key: 'G' },
   { col: 1, id: 'strip', icon: 'gallery-vertical-end', t: 'Miniaturas embaixo', d: 'A fileira com todo mundo, no destaque', on: () => !getPref('stripHidden'), key: 'H' },
   { col: 1, id: 'follow', icon: 'crosshair', t: 'Seguir quem fala', d: 'O destaque vai sozinho pra quem fala', on: () => getPref('followSpeaker') },
+  { col: 1, id: 'self', icon: 'eye', t: 'Meu quadro', d: 'Desligado: você some só da sua tela', on: () => !getPref('hideSelf') },
   { col: 1, id: 'novideo', icon: 'user-round', t: 'Quadro de quem está sem vídeo', d: 'Desligado: só aparece quem tem câmera', on: () => getPref('showNoVideo') },
   { col: 1, id: 'cinema', icon: 'film', t: 'Modo cinema', d: 'Some tudo, fica só o palco', on: () => state.cinemaMode, key: 'C' },
   { col: 1, id: 'full', icon: 'expand', t: 'Tela cheia', d: 'Ou dois cliques num quadro · Esc sai', key: 'F' },
@@ -77,6 +78,7 @@ export function setAudioOnly(on) {
 function toggleItem(id) {
   if (id === 'strip') toggleStrip();
   else if (id === 'follow') toggleFollowSpeaker();
+  else if (id === 'self') toggleHideSelf();
   else if (id === 'novideo') toggleNoVideo();
   else if (id === 'cinema') toggleCinemaMode();
   else if (id === 'audio') {
