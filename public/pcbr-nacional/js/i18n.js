@@ -131,12 +131,12 @@ const STRINGS = {
   'transcript.startedBy': { pt: '{name} ligou a ata', en: '{name} started transcribing the call' },
   'transcript.stoppedBy': { pt: '{name} desligou a ata', en: '{name} stopped the transcript' },
   'transcript.unsupported': {
-    pt: 'Seu navegador não transcreve: sua fala não entra na ata. Use Chrome ou Edge.',
+    pt: 'Sua fala não está entrando na ata. Precisa de alguém na sala com o Chrome no computador.',
     en: "Your browser can't transcribe speech: what you say won't be in the transcript. Use Chrome or Edge.",
   },
   'transcript.denied': { pt: 'Sem permissão de microfone: sua fala não entra na ata.', en: 'No microphone permission for transcription.' },
   'transcript.failed': {
-    pt: 'Este navegador não está conseguindo transcrever (o Brave e alguns outros bloqueiam). Sua fala não vai entrar na ata: use Chrome ou Edge.',
+    pt: 'Sua fala não está entrando na ata. Precisa de alguém na sala com o Chrome no computador.',
     en: "This browser can't transcribe (Brave and some others block it). Your speech won't be in the transcript: use Chrome or Edge.",
   },
   'transcript.statusOn': { pt: 'Na ata: a fala dessa pessoa está sendo transcrita', en: "In the transcript: this person's speech is being transcribed" },

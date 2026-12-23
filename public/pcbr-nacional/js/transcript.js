@@ -5,13 +5,19 @@
 // pode baixar um .txt no fim — a ideia é jogar esse texto no Gemini/Claude
 // pra montar a ata. Nada fica guardado no servidor.
 //
+// No celular isso não funciona (o microfone é da chamada): quem transcreve é um
+// computador da sala, ver ata-ajuda.js. Sem computador, o Android ainda tenta
+// sozinho e, se não sair texto, avisa.
+//
 // Ligar/desligar vale pra sala inteira (o servidor avisa todo mundo), mas cada
 // um só transcreve enquanto o próprio mic está ligado — mic mudo não vira texto.
 
-import { dom, state } from './state.js';
+import { dom, state, onPhone } from './state.js';
 import { showToast } from './controls.js';
 import { t, lang } from './i18n.js';
+import { escapeHtml } from './participants.js';
 import { stickerText } from './stickers.js';
+import { helper, canHelp, cannotHelp, syncHelp, resetHelp } from './ata-ajuda.js';
 import { nearBottom, toBottom, setTab, onTabChange } from './chat.js';
 
 const ATA_MAX = 200; // linhas na tela; o .txt baixado tem todas
@@ -19,13 +25,22 @@ let ataNew = 0; // falas que chegaram enquanto você lia lá em cima
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
+// No iPhone e no iPad, ligar o reconhecimento durante a chamada pode deixar a
+// pessoa muda pros outros: lá nem tenta.
+const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const ownVoice = Boolean(SpeechRecognition) && !isApple;
+const WAIT_MS = 3000; // celular: tempo pra um computador da sala se apresentar
+const TRY_MS = 12_000; // tempo de fala sem nenhum texto até desistir (celular)
+
 const tr = {
   on: false, // a sala está transcrevendo?
+  onAt: 0, // desde quando
   lines: [], // { at: Date, name, text }
   recognition: null,
   running: false,
   denied: false,
   failed: false, // o navegador tem a API mas ela não funciona (ex: Brave → erro 'network')
+  unheardMs: 0, // celular: quanto já falou sem sair nenhum texto
   networkErrors: 0, // erros 'network' seguidos, sem nenhuma frase no meio
   lastAta: null, // último status publicado pros outros (evita reenviar igual)
   warnedUnsupported: false,
@@ -34,8 +49,18 @@ const tr = {
 
 export const isTranscribing = () => tr.on;
 
+const cantAlone = () => !ownVoice || tr.denied || tr.failed;
+// celular, ou navegador que não transcreve: precisa de um computador da sala
+const needsHelp = () => onPhone || cantAlone();
+// o computador (de outra pessoa) que está escrevendo a minha fala
+function scribe() {
+  const h = needsHelp() ? helper() : null;
+  return h && !h.isLocal ? h : null;
+}
+const waited = () => Date.now() - tr.onAt >= WAIT_MS;
+
 function shouldRun() {
-  return tr.on && state.micEnabled && Boolean(SpeechRecognition) && !tr.denied && !tr.failed && Boolean(state.roomId);
+  return tr.on && state.micEnabled && !cantAlone() && Boolean(state.roomId) && !(onPhone && !waited()) && !scribe();
 }
 
 // Status da MINHA transcrição pra sala ver na lista de participantes:
@@ -44,7 +69,7 @@ function shouldRun() {
 // '' = transcrição desligada ou mic mudo (não tem o que transcrever).
 function ataStatus() {
   if (!tr.on) return '';
-  if (!SpeechRecognition || tr.denied || tr.failed) return 'fail';
+  if (cantAlone() && !scribe()) return waited() ? 'fail' : '';
   return state.micEnabled ? 'on' : '';
 }
 
@@ -52,9 +77,16 @@ function publishAtaStatus() {
   dom.appEl.dataset.ata = tr.on ? 'on' : 'off';
   renderStatus();
   const status = ataStatus();
-  if (status === tr.lastAta || !state.room) return;
-  tr.lastAta = status;
-  state.room.localParticipant.setAttributes({ ata: status }).catch(() => { tr.lastAta = null; });
+  const needs = tr.on && needsHelp();
+  const helps = tr.on && canHelp();
+  const key = `${status}|${needs}|${helps}`;
+  if (key === tr.lastAta || !state.room) return;
+  if (tr.lastAta === null && !tr.on) return; // entrou com a ata desligada: nada a dizer
+  tr.lastAta = key;
+  state.room.localParticipant.setAttributes({ ata: status, ataPrecisa: needs ? '1' : '', ataAjuda: helps ? '1' : '' })
+    .catch(() => { tr.lastAta = null; });
+  // o servidor só aceita fala transcrita por outro de quem disse que precisa
+  state.socket.emit('transcript-needs', { on: needs });
 }
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -113,11 +145,14 @@ function renderEmptyHint() {
 
 function renderStatus() {
   const mine = ataStatus();
-  dom.transcriptLabel.innerHTML = tr.on
-    ? (mine === 'fail'
-      ? '<b>Ata ligada.</b> Mas seu navegador não transcreve: sua fala não entra. Use Chrome ou Edge.'
-      : '<b>Ata ligada.</b> As falas viram texto com o nome de quem falou.')
-    : '<b>Ata desligada.</b> Nada do que for falado agora vai pra ata.';
+  const by = scribe();
+  dom.transcriptLabel.innerHTML = !tr.on
+    ? '<b>Ata desligada.</b> Nada do que for falado agora vai pra ata.'
+    : mine === 'fail'
+      ? '<b>Ata ligada.</b> Mas sua fala não está entrando: precisa de alguém na sala com o Chrome no computador.'
+      : by
+        ? `<b>Ata ligada.</b> O computador de ${escapeHtml(by.name)} escreve a sua fala.`
+        : '<b>Ata ligada.</b> As falas viram texto com o nome de quem falou.';
 }
 
 function pushLine(line) {
@@ -149,6 +184,7 @@ function createRecognition() {
       const text = result[0].transcript.trim();
       if (!text) continue;
       tr.networkErrors = 0;
+      tr.unheardMs = 0;
       addLine(state.myName, text, true);
       state.socket.emit('transcript-line', { text });
     }
@@ -165,6 +201,7 @@ function createRecognition() {
       // tentativa falha com 'network'. Antes ficava religando calado pra
       // sempre; 3 seguidos sem nenhuma frase no meio = não vai funcionar.
       tr.failed = true;
+      cannotHelp();
       showToast(t('transcript.failed'), { holdMs: 9000 });
       publishAtaStatus();
     } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
@@ -194,18 +231,48 @@ export function syncTranscription() {
   } else if (!shouldRun() && tr.running) {
     tr.recognition.stop();
   }
+  syncHelp({
+    on: tr.on && Boolean(state.roomId),
+    lang: lang === 'en' ? 'en-US' : 'pt-BR',
+    onText(peerId, text) {
+      const p = state.participants.get(peerId);
+      if (!p || !tr.on) return;
+      addLine(p.name, text);
+      state.socket.emit('transcript-line', { text, from: peerId });
+    },
+    onBroken: () => syncTranscription(),
+  });
   publishAtaStatus();
+}
+
+// Celular sem computador na sala: o reconhecimento liga, mas costuma receber só
+// silêncio. Se a pessoa falou um bom tempo e não saiu texto, avisa em vez de
+// fingir que está anotando (e de ficar religando à toa).
+function watchPhone() {
+  if (!onPhone || !shouldRun()) { tr.unheardMs = 0; return; }
+  if (state.participants.get('local')?.speaking) tr.unheardMs += 1000;
+  if (tr.unheardMs < TRY_MS) return;
+  tr.failed = true;
+  showToast(t('transcript.failed'), { holdMs: 9000, icon: 'file-text' });
+  syncTranscription();
 }
 
 function setOn(on, by) {
   if (on === tr.on) return; // reconexão do socket reenvia o estado
   tr.on = on;
+  tr.onAt = Date.now();
   dom.transcriptBtn.setAttribute('aria-checked', String(on));
   dom.callTimer.closest('.pc-live')?.classList.toggle('is-ata', on);
   if (by) showToast(t(on ? 'transcript.startedBy' : 'transcript.stoppedBy', { name: by }), { icon: 'file-text' });
-  if (on && !SpeechRecognition && !tr.warnedUnsupported) {
-    tr.warnedUnsupported = true;
-    showToast(t('transcript.unsupported'), { holdMs: 8000, icon: 'file-text' });
+  // só depois de dar tempo de um computador se apresentar
+  if (on) {
+    setTimeout(() => {
+      if (!tr.on) return;
+      syncTranscription();
+      if (ataStatus() !== 'fail' || tr.warnedUnsupported) return;
+      tr.warnedUnsupported = true;
+      showToast(t('transcript.unsupported'), { holdMs: 8000, icon: 'file-text' });
+    }, WAIT_MS + 50);
   }
   if (on) pushLine({ at: new Date(), marker: t('transcript.markerOn') });
   else if (tr.lines.length) pushLine({ at: new Date(), marker: t('transcript.markerOff') });
@@ -251,6 +318,7 @@ export function initTranscript() {
   onTabChange((tab) => { if (tab === 'ata') requestAnimationFrame(() => { if (!ataNew) toBottom(dom.transcriptLines); }); });
   renderStatus();
   renderEmptyHint();
+  setInterval(watchPhone, 1000);
   // fechar a aba com ata não baixada: o navegador pergunta antes
   window.addEventListener('beforeunload', (e) => {
     if (state.roomId && hasUnsaved()) e.preventDefault();
@@ -263,8 +331,10 @@ export function bindTranscriptSocket() {
   state.socket.on('transcript-state', ({ on, by }) => setOn(Boolean(on), by));
   state.socket.on('transcript-line', ({ peerId, name, text }) => {
     if (!tr.on) return;
-    addLine(name || state.participants.get(peerId)?.name || '?', text);
+    addLine(name || state.participants.get(peerId)?.name || '?', text, peerId === state.myId);
   });
+  // caiu e voltou: o servidor esqueceu quem precisa de ajuda (depois do join-room)
+  state.socket.on('transcript-state', () => state.socket.emit('transcript-needs', { on: tr.on && needsHelp() }));
 }
 
 // chamado no começo do leaveRoom (ainda com state.roomId preenchido): se teve
@@ -284,6 +354,8 @@ export function resetTranscript() {
   tr.denied = false;
   tr.failed = false;
   tr.networkErrors = 0;
+  tr.unheardMs = 0;
+  resetHelp();
   tr.lastAta = null;
   dom.appEl.dataset.ata = 'off';
   dom.transcriptBtn.setAttribute('aria-checked', 'false');

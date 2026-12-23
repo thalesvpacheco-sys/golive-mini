@@ -220,6 +220,23 @@ test('lixo no socket não derruba o servidor nem chega na sala', async () => {
   assert.equal(last(b.events, 'chat-message').text, 'sigo vivo');
 });
 
+test('ata: computador transcreve o celular, mas só quem pediu ajuda', async () => {
+  const pass = async (name) => (await token('ajuda', name)).body.ticket;
+  const [tPc, tCel, tOutro] = [await pass('Thales'), await pass('Evaldo'), await pass('Adriana')];
+  const [pc, cel, outro] = [tPc, tCel, tOutro].map((x) => client(x));
+  await wait(300);
+  cel.s.emit('transcript-needs', { on: true });
+  pc.s.emit('transcript-toggle', { on: true });
+  await wait(200);
+  pc.s.emit('transcript-line', { text: 'fala do Evaldo', from: decode(tCel).identity });
+  pc.s.emit('transcript-line', { text: 'inventada', from: decode(tOutro).identity });
+  pc.s.emit('transcript-line', { text: 'inventada', from: { a: 1 } });
+  await wait(300);
+  const lines = (x) => x.events.filter(([e]) => e === 'transcript-line').map(([, d]) => [d.name, d.text]);
+  assert.deepEqual(lines(outro), [['Evaldo', 'fala do Evaldo']]);
+  assert.deepEqual(lines(cel), [['Evaldo', 'fala do Evaldo']]); // quem falou também recebe
+});
+
 test('quem inunda o chat é cortado, e os outros continuam falando', async () => {
   const a = client((await token('flood', 'Ana')).body.ticket);
   const b = client((await token('flood', 'Beto')).body.ticket);

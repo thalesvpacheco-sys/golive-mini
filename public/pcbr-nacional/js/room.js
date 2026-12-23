@@ -21,7 +21,7 @@ import { exitFull } from './fullscreen.js';
 import { icon } from './icons.js';
 import { playSound, quietFor } from './sounds.js';
 import { applyLight } from './camera-light.js';
-import { bindTranscriptSocket, resetTranscript, isTranscribing, recordChat } from './transcript.js';
+import { bindTranscriptSocket, resetTranscript, isTranscribing, recordChat, syncTranscription } from './transcript.js';
 
 const { Room, RoomEvent, Track, VideoPresets, ConnectionQuality } = window.LivekitClient;
 
@@ -135,11 +135,14 @@ function syncParticipant(participant) {
   const attrs = participant.attributes || {};
   p.hand = Number(attrs.hand) || 0;
   p.ata = attrs.ata || '';
+  p.ataPrecisa = attrs.ataPrecisa === '1';
+  p.ataAjuda = attrs.ataAjuda === '1';
   const sharing = !!participant.getTrackPublication(Track.Source.ScreenShare);
   if (sharing && !p.sharingScreen && key !== 'local') playSound('screen');
   if (sharing !== p.sharingScreen) setSharingScreen(key, sharing);
   updateTile(p);
   renderParticipantsList();
+  syncTranscription(); // mudou mic, voz ou quem transcreve quem
 }
 
 function routeTrack(key, source, track) {
@@ -182,6 +185,7 @@ function wireRoom(room) {
       if (p) { showToast(t('toast.left', { name: p.name }), { icon: 'log-out' }); playSound('leave'); }
       closeUserMenuFor(participant.identity);
       removeParticipant(participant.identity);
+      syncTranscription(); // era quem transcrevia? outro assume
     })
     .on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
       const p = ensureRemote(participant);

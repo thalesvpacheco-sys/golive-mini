@@ -181,6 +181,7 @@ const EVENT_LIMITS = {
   'chat-message': [12, 5_000],
   'transcript-toggle': [6, 10_000],
   'transcript-line': [30, 10_000],
+  'transcript-needs': [20, 10_000],
 };
 
 // Todo evento passa por aqui. O que chega do navegador é dado de estranho: se
@@ -270,11 +271,24 @@ io.on('connection', (socket) => {
   });
 
   const MAX_TRANSCRIPT_LENGTH = 2000;
-  listen(socket, 'transcript-line', ({ text }) => {
+  // celular não consegue se transcrever: diz que aceita que um computador da
+  // sala escreva a fala dele (public/pcbr-nacional/js/ata-ajuda.js)
+  listen(socket, 'transcript-needs', ({ on }) => { socket.data.needsScribe = on === true; });
+
+  listen(socket, 'transcript-line', ({ text, from }) => {
     const { roomId, peerId } = socket.data || {};
     if (!roomId || !transcribingRooms.has(roomId) || typeof text !== 'string') return;
     const trimmed = text.trim().slice(0, MAX_TRANSCRIPT_LENGTH);
     if (!trimmed) return;
+    if (from !== undefined) {
+      // fala de outra pessoa: só de quem está nesta sala e pediu ajuda, e com o
+      // nome que o servidor conhece (ninguém põe palavra na boca dos outros)
+      const speaker = [...(io.sockets.adapter.rooms.get(roomId) || [])]
+        .map((id) => io.sockets.sockets.get(id)?.data)
+        .find((d) => d?.peerId === from && d.needsScribe);
+      if (speaker) socket.to(roomId).emit('transcript-line', { peerId: from, name: speaker.name, text: trimmed });
+      return;
+    }
     socket.to(roomId).emit('transcript-line', { peerId, name: socket.data.name, text: trimmed });
   });
 
