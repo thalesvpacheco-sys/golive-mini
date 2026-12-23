@@ -21,7 +21,7 @@ const STRINGS = {
   'aria.closeParticipants': { pt: 'Fechar participantes', en: 'Close participants' },
 
   'share.button': { pt: 'Compartilhar sala', en: 'Share room' },
-  'share.copied': { pt: 'Link copiado!', en: 'Link copied!' },
+  'share.copied': { pt: 'Link copiado. Manda pra galera.', en: 'Link copied. Send it to your friends.' },
   'share.manualCopy': { pt: 'Copia manual: {url}', en: 'Copy manually: {url}' },
   'share.noAudio': {
     pt: 'Tela compartilhada sem som. Pra ir com áudio, escolha uma ABA do Chrome e deixe marcado "Compartilhar áudio da aba".',
@@ -73,7 +73,7 @@ const STRINGS = {
   'hand.lower': { pt: 'Abaixar a mão', en: 'Lower hand' },
   'hand.label': { pt: 'Mão levantada', en: 'Hand raised' },
   'hand.raised': { pt: '{name} levantou a mão', en: '{name} raised their hand' },
-  'mute.speaking': { pt: 'Você está falando com o microfone desligado (aperte M pra ligar).', en: "You're talking with your mic off (press M to turn it on)." },
+  'mute.speaking': { pt: 'Você está falando no mudo', en: "You're talking on mute" },
   'devices.button': { pt: 'Microfone, câmera e saída de som', en: 'Microphone, camera and speaker' },
   'devices.title': { pt: 'Áudio e vídeo', en: 'Audio and video' },
   'devices.mic': { pt: 'Microfone', en: 'Microphone' },
@@ -142,23 +142,23 @@ const STRINGS = {
     pt: 'Seu navegador não transcreve voz: o que você falar não vai entrar na transcrição. Use Chrome ou Edge.',
     en: "Your browser can't transcribe speech: what you say won't be in the transcript. Use Chrome or Edge.",
   },
-  'transcript.denied': { pt: 'Sem permissão de microfone pra transcrição.', en: 'No microphone permission for transcription.' },
+  'transcript.denied': { pt: 'Sem permissão de microfone: sua fala não entra na transcrição.', en: 'No microphone permission for transcription.' },
   'transcript.failed': {
-    pt: 'Este navegador não está conseguindo transcrever (o Brave e alguns outros bloqueiam). Sua fala não vai entrar na ata: use Chrome ou Edge.',
+    pt: 'Este navegador não está conseguindo transcrever (o Brave e alguns outros bloqueiam). Sua fala não vai entrar na transcrição: use Chrome ou Edge.',
     en: "This browser can't transcribe (Brave and some others block it). Your speech won't be in the transcript: use Chrome or Edge.",
   },
-  'transcript.statusOn': { pt: 'Na ata: a fala dessa pessoa está sendo transcrita', en: "In the transcript: this person's speech is being transcribed" },
-  'transcript.statusFail': { pt: 'Fora da ata: o navegador dessa pessoa não transcreve', en: "Not in the transcript: this person's browser can't transcribe" },
+  'transcript.statusOn': { pt: 'Na transcrição: a fala dessa pessoa está sendo transcrita', en: "In the transcript: this person's speech is being transcribed" },
+  'transcript.statusFail': { pt: 'Fora da transcrição: o navegador dessa pessoa não transcreve', en: "Not in the transcript: this person's browser can't transcribe" },
   'transcript.chatTag': { pt: 'chat', en: 'chat' },
   'transcript.empty': { pt: 'Ainda não tem nada transcrito.', en: 'Nothing transcribed yet.' },
   'transcript.header': { pt: 'Transcrição da chamada — sala {room} — {date}', en: 'Call transcript — room {room} — {date}' },
   'transcript.markerOn': { pt: 'transcrição ligada', en: 'transcript started' },
   'transcript.markerOff': { pt: 'transcrição desligada', en: 'transcript stopped' },
 
-  'toast.joined': { pt: '{name} entrou na sala', en: '{name} joined the room' },
-  'toast.left': { pt: '{name} saiu da sala', en: '{name} left the room' },
+  'toast.joined': { pt: '{name} entrou', en: '{name} joined' },
+  'toast.left': { pt: '{name} saiu', en: '{name} left' },
 
-  'alert.noRoom': { pt: 'Digita um ID de sala, mano.', en: 'Type in a room ID first.' },
+  'alert.noRoom': { pt: 'Digita o nome da sala.', en: 'Type in a room ID first.' },
   'alert.invalidRoom': { pt: 'ID de sala inválido. Use só letras, números, "-" ou "_" (até 40 caracteres).', en: 'Invalid room ID. Use only letters, numbers, "-" or "_" (up to 40 characters).' },
   'alert.micDenied': { pt: 'Não deu pra ligar o microfone. Libere a permissão no cadeado da barra de endereço e tente de novo — você continua na sala.', en: "Couldn't turn on your microphone. Allow it in the padlock icon in the address bar and try again — you're still in the room." },
   'alert.camDenied': { pt: 'Não deu pra ligar a câmera. Libere a permissão no cadeado da barra de endereço e tente de novo — você continua na sala.', en: "Couldn't turn on your camera. Allow it in the padlock icon in the address bar and try again — you're still in the room." },
@@ -213,6 +213,18 @@ export function applyStaticI18n() {
   document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
     el.setAttribute('aria-label', t(el.dataset.i18nAria));
   });
+  if (lang !== 'en') return;
+  // texto em inglês escrito do lado, no próprio HTML: data-en (o texto),
+  // data-en-placeholder, data-en-title e data-en-aria
+  document.querySelectorAll('[data-en]').forEach((el) => {
+    // guarda os ícones (<svg>) e troca só o texto
+    const text = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+    if (text) text.textContent = el.dataset.en;
+    else el.append(el.dataset.en);
+  });
+  document.querySelectorAll('[data-en-placeholder]').forEach((el) => { el.placeholder = el.dataset.enPlaceholder; });
+  document.querySelectorAll('[data-en-title]').forEach((el) => { el.title = el.dataset.enTitle; });
+  document.querySelectorAll('[data-en-aria]').forEach((el) => { el.setAttribute('aria-label', el.dataset.enAria); });
 }
 
 async function detectLang() {
@@ -234,3 +246,9 @@ async function detectLang() {
 // espera ela resolver antes de aplicar as traduções, pra não desenhar a tela
 // em português e trocar pra inglês um instante depois.
 export const ready = detectLang().then(applyStaticI18n);
+
+// Texto solto direto no código: tx('Sair', 'Leave'). Pra frase que só aparece
+// num lugar não vale criar uma chave em STRINGS.
+export function tx(pt, en) {
+  return lang === 'en' ? en : pt;
+}

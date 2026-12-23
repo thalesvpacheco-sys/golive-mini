@@ -17,8 +17,11 @@ do próprio servidor.
 ├── docker-compose.yml     # deploy alternativo em VPS: app + Caddy (HTTPS)
 ├── deploy/                # Caddyfile + passo a passo do deploy em VPS
 └── public/
-    ├── index.html          # markup (regiões do bento)
-    ├── css/style.css       # estilo, tokens OKLCH e o grid do bento
+    ├── index.html          # markup (entrada, sala, saída, menus e janelas)
+    ├── css/tokens.css      # paleta OKLCH dos 3 temas + componentes (gl-*)
+    ├── css/sala.css        # entrada, grid do bento, palco, painéis, celular
+    ├── app/                # manifest e ícones (instalar como app)
+    ├── stickers/           # figurinhas do chat (SVG)
     └── js/
         ├── app.js          # ponto de entrada, liga os botões
         ├── state.js        # estado global + referências de DOM
@@ -26,13 +29,22 @@ do próprio servidor.
         ├── participants.js # blocos de câmera/tela de cada pessoa
         ├── layout.js       # grade / foco / faixa / mini janela no palco, estilo Discord
         ├── popout.js       # abre o palco numa janela separada (Picture-in-Picture)
-        ├── controls.js     # mic, câmera, reações e toasts
+        ├── controls.js     # mic, câmera, mão levantada, joinha e toasts
         ├── screen-share.js # tela numa faixa própria + teto de bitrate + áudio estéreo
         ├── user-menu.js    # botão direito numa pessoa: volume da voz e da transmissão
         ├── volumes.js      # lembra o volume escolhido pra cada pessoa
         ├── network-stats.js # RTT, perda e resolução real + auto-degrade
         ├── panels.js       # estado dos painéis (coluna no desktop, gaveta no celular)
-        ├── popovers.js     # escolha de qualidade e tema (abrir/fechar é nativo)
+        ├── menus.js        # menu "Mais", menu da pessoa e janelas (qualidade, tema...)
+        ├── touch.js        # gavetas do celular (arrastar pra fechar, teclado)
+        ├── meter.js        # medidor de áudio de verdade nos blocos
+        ├── camera-light.js # luz da câmera (ajuste de imagem no navegador)
+        ├── light-panel.js  # painel com os controles da luz
+        ├── sounds.js       # sons da sala (entrar, sair, mão, mensagem)
+        ├── stickers.js     # figurinhas do chat
+        ├── transcript.js   # transcrição da sala
+        ├── mute-warning.js # aviso de quem fala no mudo
+        ├── icons.js        # ícones em SVG
         ├── fullscreen.js   # move a UI pra dentro de #stage em tela cheia
         ├── shortcuts.js    # atalhos de teclado (M / F / C / G / H / P / 1–9 / Esc)
         ├── chat.js         # mensagens do chat (sem histórico)

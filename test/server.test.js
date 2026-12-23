@@ -140,6 +140,30 @@ test('página do PCBR tem todos os elementos que os scripts dela usam', () => {
   assert.doesNotMatch(toca, /pcbr-nacional/);
 });
 
+// A Toca (GoLive Mini) tem os mesmos recursos do PCBR com a própria cara:
+// mesma checagem de ids, e todo arquivo que a página e os scripts apontam
+// (css, ícones do app, figurinhas) precisa existir.
+test('página da Toca tem todos os elementos e arquivos que os scripts usam', () => {
+  const pub = (...p) => path.join(__dirname, '..', 'public', ...p);
+  const html = fs.readFileSync(pub('index.html'), 'utf8');
+  const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  const usados = new Set();
+  const arquivos = new Set([...html.matchAll(/(?:href|src)="(\/[^"/][^"]*)"/g)].map((m) => m[1]));
+  for (const file of fs.readdirSync(pub('js'))) {
+    const src = fs.readFileSync(pub('js', file), 'utf8');
+    for (const m of src.matchAll(/(?:getElementById|\$)\('([a-z][\w-]*)'\)/g)) usados.add(m[1]);
+    for (const m of src.matchAll(/\['(bolha-[a-z-]+)'/g)) arquivos.add(`/stickers/${m[1]}.svg`);
+  }
+  const faltando = [...usados].filter((id) => !ids.has(id));
+  assert.deepEqual(faltando, []);
+  assert.ok(usados.size > 40, `só achou ${usados.size} ids nos scripts`);
+  assert.ok([...arquivos].some((f) => f.startsWith('/stickers/')), 'não achou as figurinhas');
+  const sumidos = [...arquivos].filter((f) => f !== '/socket.io/socket.io.js' && !fs.existsSync(pub(...f.split('/').filter(Boolean))));
+  assert.deepEqual(sumidos, []);
+  const manifest = JSON.parse(fs.readFileSync(pub('app', 'manifest.webmanifest'), 'utf8'));
+  for (const i of manifest.icons) assert.ok(fs.existsSync(pub(...i.src.split('/').filter(Boolean))), i.src);
+});
+
 test('reação: joinha passa, texto qualquer não', async () => {
   const a = client((await token('reage', 'Ana')).body.ticket);
   const b = client((await token('reage', 'Beto')).body.ticket);

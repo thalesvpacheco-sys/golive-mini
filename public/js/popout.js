@@ -1,21 +1,19 @@
 // Abrir em janela (o "Pop Out" do Discord): o palco inteiro sai da página e
 // vai pra uma janela própria que fica sempre por cima das outras — dá pra
-// assistir enquanto usa outro programa. Fechar a janela encaixa tudo de volta.
+// acompanhar a reunião usando outro programa. Fechar a janela traz tudo de volta.
 //
 // Usa a Document Picture-in-Picture API (Chrome/Edge 116+), que aceita HTML de
-// verdade: os mesmos blocos, a mesma grade, os controles funcionando. Os nós
-// são MOVIDOS pra lá (nada é recriado), igual fullscreen.js faz com o dock.
-// Onde a API não existe (Firefox, Safari), cai no Picture-in-Picture comum,
-// que só leva o vídeo do bloco em foco.
+// verdade: os mesmos quadros, a mesma grade, a barrinha de controles. Os nós
+// são MOVIDOS pra lá (nada é recriado). Onde a API não existe (Firefox,
+// Safari), cai no Picture-in-Picture comum, que só leva o vídeo em destaque.
 
 import { dom, state } from './state.js';
 import { requestLayout, setLayoutWindow } from './layout.js';
-import { showStageControls } from './fullscreen.js';
+import { wake, exitFull, isFull } from './fullscreen.js';
 
 let pipWin = null;
 let observer = null;
 const stageAnchor = document.createComment('stage-anchor');
-const controlBarAnchor = document.createComment('popout-control-bar-anchor');
 
 export const isPoppedOut = () => !!pipWin;
 
@@ -34,7 +32,7 @@ export async function openPopout() {
     videoPipFallback();
     return;
   }
-  if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  if (isFull()) exitFull();
 
   const { width, height } = dom.stage.getBoundingClientRect();
   let win;
@@ -52,17 +50,14 @@ export async function openPopout() {
 
   copyStyles(win.document);
   win.document.documentElement.lang = document.documentElement.lang;
-  if (document.documentElement.dataset.theme) win.document.documentElement.dataset.theme = document.documentElement.dataset.theme;
   win.document.body.className = `${document.body.className} popout-body`;
 
   dom.stage.before(stageAnchor);
-  dom.controlBar.after(controlBarAnchor);
-  dom.stage.appendChild(dom.controlBar);
   win.document.body.appendChild(dom.stage);
-  dom.stage.classList.add('is-popout', 'is-overlay');
+  dom.stage.classList.add('is-popout');
   dom.appEl.classList.add('stage-popped');
   replayVideos();
-  showStageControls();
+  wake();
 
   setLayoutWindow(win);
   observer = new win.ResizeObserver(requestLayout);
@@ -80,8 +75,7 @@ function dock() {
   observer?.disconnect();
   observer = null;
   stageAnchor.replaceWith(dom.stage);
-  controlBarAnchor.replaceWith(dom.controlBar);
-  dom.stage.classList.remove('is-popout', 'is-overlay', 'controls-hidden');
+  dom.stage.classList.remove('is-popout', 'is-idle');
   dom.appEl.classList.remove('stage-popped');
   pipWin = null;
   setLayoutWindow(window);
@@ -95,8 +89,8 @@ function replayVideos() {
   });
 }
 
-// A janela nasce sem CSS nenhum: copia as regras da página (e o <link> das
-// fontes, que por ser de outro domínio não deixa ler as regras).
+// A janela nasce sem CSS nenhum: copia as regras da página (e o <link> da
+// fonte, que por ser de outro domínio não deixa ler as regras).
 function copyStyles(doc) {
   [...document.styleSheets].forEach((sheet) => {
     try {
@@ -113,7 +107,7 @@ function copyStyles(doc) {
   });
 }
 
-// Sem Document PiP: leva só o vídeo do bloco em foco (ou o primeiro com vídeo)
+// Sem Document PiP: leva só o vídeo do quadro em destaque (ou o primeiro com vídeo)
 function videoPipFallback() {
   if (document.pictureInPictureElement) {
     document.exitPictureInPicture().catch(() => {});
@@ -125,13 +119,13 @@ function videoPipFallback() {
 }
 
 // Abre sozinho: o Chrome chama esse handler quando a aba vai pro fundo
-// durante uma chamada (o "PiP automático" de videochamada). Onde não existe,
-// não faz nada.
+// durante uma chamada (o "PiP automático" de videochamada).
 export function initPopout() {
   try {
     navigator.mediaSession?.setActionHandler('enterpictureinpicture', () => openPopout());
   } catch (e) {
     // navegador não conhece essa ação
   }
-  document.getElementById('stage-dock-btn').onclick = closePopout;
+  dom.dockBtn.onclick = closePopout;
+  document.getElementById('placeholder-dock-btn').onclick = closePopout;
 }

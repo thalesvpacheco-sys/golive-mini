@@ -1,4 +1,4 @@
-// Escolher microfone, câmera e saída de som (a setinha ao lado do mic).
+// Escolher microfone, câmera e saída de som (Mais → Aparelhos).
 //
 // A troca é do próprio LiveKit (room.switchActiveDevice): com o mic ou a
 // câmera ligados ele troca na hora; desligados, guarda a escolha pra quando
@@ -54,7 +54,7 @@ export async function savedDevices() {
 
 const selectOf = (kind) => document.getElementById(`device-${kind}`);
 
-async function render() {
+export async function renderDevices() {
   const prefs = loadPrefs();
   let missingLabels = false;
   dom.deviceOutputField.hidden = !canPickOutput();
@@ -97,17 +97,14 @@ async function onPick(e) {
   } catch (err) {
     console.warn('Não deu pra trocar o aparelho.', err);
     showToast(t('devices.failed'), { holdMs: 5000 });
-    render();
+    renderDevices();
   }
 }
 
 export function initDevices() {
-  dom.devicesPicker.addEventListener('toggle', (e) => {
-    if (e.newState === 'open') render();
-  });
   dom.devicesPicker.addEventListener('change', onPick);
-  // plugou/desplugou um fone com o popover aberto: atualiza a lista
+  // plugou/desplugou um fone com a janela aberta: atualiza a lista
   navigator.mediaDevices?.addEventListener?.('devicechange', () => {
-    if (dom.devicesPicker.matches(':popover-open')) render();
+    if (dom.devicesPicker.open) renderDevices();
   });
 }

@@ -1,50 +1,61 @@
-// Estado dos painéis laterais (pessoas e chat) num lugar só.
+// Estado dos painéis (Pessoas e Chat/Ata) num lugar só.
 //
-// O ponto principal: o JS daqui NÃO sabe se um painel aberto vira uma coluna
-// do bento (desktop) ou uma gaveta por cima do vídeo (celular). Ele só liga e
-// desliga `data-people` / `data-chat` no #app — quem traduz isso em layout é
-// o CSS. Sem isso, cada lugar que abre/fecha painel precisaria checar largura
-// de tela na mão, e as duas fontes de verdade iam divergir na primeira vez que
-// alguém girasse o celular.
+// O JS daqui só liga e desliga `data-people` / `data-chat` no #app — quem
+// traduz isso em layout é o CSS:
+//   computador (≥ 1100) → colunas que abrem e fecham, as duas juntas se quiser
+//   tablet (600–1099)   → gaveta por cima do palco, uma de cada vez
+//   celular (< 600)     → folha que sobe de baixo, uma de cada vez
 
-import { dom } from './state.js';
+import { dom, bp } from './state.js';
+import { requestLayout } from './layout.js';
 
-const DESKTOP = '(min-width: 1081px)';
-
-function isDesktop() {
-  return window.matchMedia(DESKTOP).matches;
-}
+const listeners = new Set();
+export const onPanelsChange = (fn) => listeners.add(fn);
 
 export function isPanelOpen(name) {
   return dom.appEl.dataset[name] === 'open';
 }
 
 export function setPanel(name, open) {
+  // fora do computador, abrir um painel fecha o outro (ocupam o mesmo lugar)
+  if (open && bp() !== 'desk') {
+    dom.appEl.dataset[name === 'chat' ? 'people' : 'chat'] = 'closed';
+  }
   dom.appEl.dataset[name] = open ? 'open' : 'closed';
+  sync();
 }
 
 export function togglePanel(name) {
-  const opening = !isPanelOpen(name);
-  setPanel(name, opening);
-  // No celular os dois painéis ocupam exatamente o mesmo espaço (gaveta na
-  // direita), então abrir um precisa fechar o outro. No bento do desktop eles
-  // são colunas separadas e convivem sem problema.
-  if (opening && !isDesktop()) {
-    setPanel(name === 'chat' ? 'people' : 'chat', false);
-  }
+  setPanel(name, !isPanelOpen(name));
 }
 
 export function closePanels() {
-  setPanel('people', false);
-  setPanel('chat', false);
+  dom.appEl.dataset.people = 'closed';
+  dom.appEl.dataset.chat = 'closed';
+  sync();
 }
 
-// Estado inicial (e o de volta pra tela de entrada, ver leaveRoom): no desktop
-// o bento nasce com as duas colunas abertas, porque elas fazem parte do
-// layout; no celular nascem fechadas, senão a gaveta cobriria a chamada
-// inteira assim que alguém entra na sala.
+// Estado inicial: no computador o chat nasce aberto (e Pessoas também, se
+// couber: ≥ 1280); no tablet e no celular nasce tudo fechado, senão o painel
+// cobriria a reunião assim que alguém entra.
 export function resetPanels() {
-  const open = isDesktop();
-  setPanel('people', open);
-  setPanel('chat', open);
+  const desk = bp() === 'desk';
+  dom.appEl.dataset.people = desk && window.innerWidth >= 1280 ? 'open' : 'closed';
+  dom.appEl.dataset.chat = desk ? 'open' : 'closed';
+  sync();
+}
+
+// girou o tablet ou mudou o tamanho da janela de aparelho: se as duas
+// estavam abertas e agora não cabem, fica só o chat
+export function fitPanels() {
+  if (bp() !== 'desk' && isPanelOpen('people') && isPanelOpen('chat')) dom.appEl.dataset.people = 'closed';
+  sync();
+}
+
+function sync() {
+  dom.peopleBtn.setAttribute('aria-pressed', String(isPanelOpen('people')));
+  dom.chatBtn.setAttribute('aria-pressed', String(isPanelOpen('chat')));
+  listeners.forEach((fn) => fn());
+  requestLayout();
+  setTimeout(requestLayout, 400); // depois da animação da coluna
 }

@@ -1,0 +1,301 @@
+/* ==========================================================================
+   GoLive Mini — design system (grafite / claro / preto)
+   Tokens + componentes base da sala. A tela em si mora em sala.css.
+   Fonte: Inter (títulos com tracking negativo) + JetBrains Mono pros números
+   que mudam sozinhos. Ícones: Lucide (traço 1,75px).
+   ========================================================================== */
+
+/* ---------- paleta ----------
+   OKLCH em vez de hex: o primeiro número é clareza PERCEPTUAL, então os
+   degraus de superfície parecem espaçados igual e a mistura entre duas cores
+   não passa pela zona cinza-lama. Matiz 265 com croma baixíssimo = o
+   "grafite frio"; a cor de marca (íris) só aparece onde aponta algo. */
+:root {
+  color-scheme: dark;
+
+  /* superfícies, do fundo pro que flutua mais alto */
+  --bg:        oklch(14% 0.012 265);
+  --surface-1: oklch(17.5% 0.013 265);
+  --surface-2: oklch(21% 0.014 265);
+  --surface-3: oklch(25% 0.015 265);
+  --border:    oklch(27% 0.014 265);
+  --border-lit: oklch(36% 0.02 265);
+
+  --text:  oklch(97% 0.003 265);
+  --text-2: oklch(84% 0.008 265);
+  --muted: oklch(68% 0.014 265);
+  --faint: oklch(50% 0.014 265);
+
+  /* íris/ciano: o acento e a identidade de cada pessoa (avatar). Duas matizes
+     bem distantes se distinguem melhor, inclusive pra quem tem daltonismo. */
+  --accent:   oklch(66% 0.19 274);
+  --accent-2: oklch(74% 0.13 210);
+  --online:   oklch(75% 0.15 155);
+  --danger:   oklch(63% 0.20 22);
+  --warn:     oklch(80% 0.14 80);
+
+  /* véu neutro por cima de qualquer superfície (hover, botão em repouso).
+     No tema claro vira preto fraco — luz por cima de claro não aparece. */
+  --overlay-1: oklch(100% 0 0 / .07);
+  --overlay-2: oklch(100% 0 0 / .13);
+
+  --shadow-float: 0 16px 40px -20px oklch(0% 0 0 / .8);
+  --glass: color-mix(in oklch, var(--surface-3) 93%, transparent);
+}
+
+:root[data-theme="white"] {
+  color-scheme: light;
+  --bg:        oklch(97% 0.003 265);
+  --surface-1: oklch(100% 0 0);
+  --surface-2: oklch(96% 0.004 265);
+  --surface-3: oklch(100% 0 0);
+  --border:    oklch(90% 0.006 265);
+  --border-lit: oklch(80% 0.01 265);
+  --text:  oklch(23% 0.015 265);
+  --text-2: oklch(36% 0.015 265);
+  --muted: oklch(50% 0.015 265);
+  --faint: oklch(66% 0.012 265);
+  --accent: oklch(55% 0.19 274);
+  --accent-2: oklch(62% 0.12 210);
+  --online: oklch(62% 0.15 155);
+  --warn:   oklch(70% 0.15 70);
+  --overlay-1: oklch(20% 0.02 265 / .06);
+  --overlay-2: oklch(20% 0.02 265 / .11);
+  --shadow-float: 0 16px 40px -24px oklch(40% 0.05 265 / .35);
+}
+
+:root[data-theme="black"] {
+  color-scheme: dark;
+  --bg:        oklch(0% 0 0);
+  --surface-1: oklch(10% 0.006 265);
+  --surface-2: oklch(14% 0.008 265);
+  --surface-3: oklch(18% 0.01 265);
+  --border:    oklch(21% 0.01 265);
+  --border-lit: oklch(32% 0.014 265);
+  --shadow-float: 0 16px 40px -20px oklch(0% 0 0 / 1);
+}
+
+/* ---------- papéis (use estes no código, não a paleta crua) ---------- */
+:root {
+  --c-bg: var(--bg);
+  --c-surface: var(--surface-1);
+  --c-surface-2: var(--surface-2);
+  --c-surface-3: var(--surface-3);
+  --c-text: var(--text);
+  --c-text-2: var(--text-2);
+  --c-text-muted: var(--muted);
+  --c-faint: var(--faint);
+  --c-line: var(--border);
+  --c-line-strong: var(--border-lit);
+  --c-hover: var(--overlay-1);
+  --c-press: var(--overlay-2);
+  --c-action: var(--accent);
+  --c-action-hover: color-mix(in oklch, var(--accent) 86%, white);
+  --c-on-action: oklch(99% 0 0);
+  --c-active: var(--accent);          /* botão ligado / selecionado */
+  --c-alert: var(--danger);           /* mudo, câmera desligada, sair */
+  --c-alert-hover: color-mix(in oklch, var(--danger) 86%, white);
+  --c-hand: var(--warn);              /* âmbar = pedindo a vez, sem parecer erro */
+  --c-on-hand: oklch(20% 0.02 80);
+  --c-speak: var(--online);           /* verde = tá falando agora */
+  --c-ok: var(--online);
+  --c-warn: var(--warn);
+  --c-highlight: color-mix(in oklch, var(--accent) 16%, transparent);
+  --c-focus: var(--accent);
+  --c-media: oklch(0% 0 0);           /* fundo atrás de vídeo */
+  --c-on-media: oklch(99% 0 0);       /* texto por cima do vídeo */
+  --c-scrim: oklch(0% 0 0 / .55);
+
+  /* --- Tipografia --- */
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --fs-overline: 0.6875rem; /* 11 · rótulo em CAIXA ALTA espaçada */
+  --fs-sm: 0.8125rem;       /* 13 · apoio, legenda, horário */
+  --fs-md: 0.9375rem;       /* 15 · texto e botões */
+  --fs-lg: 1.0625rem;       /* 17 · campo grande, destaque */
+  --fs-xl: 1.1875rem;       /* 19 · título de painel */
+  --fs-2xl: 1.375rem;       /* 22 · título de seção */
+  --fs-3xl: 1.75rem;        /* 28 · título de tela */
+  --fs-4xl: 2.25rem;        /* 36 */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-bold: 600;
+  --lh-heading: 1.2;
+  --lh-body: 1.5;
+  --tr-overline: 0.08em;
+  --tr-title: -0.02em;      /* tracking negativo: a leitura "produto de engenharia" */
+
+  /* --- Espaço (grade de 4px) --- */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px;
+  --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px;
+  /* respiro entre os blocos do bento (e em volta deles) */
+  --gap: clamp(8px, 1vw, 14px);
+
+  /* --- Forma: quadrado arredondado = ação; círculo = pessoa --- */
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 20px; --r-pill: 999px;
+
+  /* --- Elevação --- */
+  --sh-1: 0 1px 2px oklch(0% 0 0 / .18);
+  --sh-2: var(--shadow-float);
+  --sh-3: 0 24px 64px -24px oklch(0% 0 0 / .7);
+
+  /* --- Medidas de toque --- */
+  --tap: 44px;              /* nada clicável menor que isso */
+  --ctl-w: 84px; --ctl-h: 60px;   /* botão da barra (computador); tablet 76×58, celular 64×58 */
+
+  /* --- Movimento --- */
+  --dur-1: 120ms; --dur-2: 220ms; --dur-3: 340ms;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+:root[data-theme="white"] { --sh-3: 0 24px 64px -24px oklch(40% 0.05 265 / .4); --c-scrim: oklch(20% 0.02 265 / .35); }
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body.gl {
+  margin: 0; font-family: var(--font); font-size: var(--fs-md);
+  line-height: var(--lh-body); color: var(--c-text); background: var(--c-bg);
+  -webkit-font-smoothing: antialiased;
+}
+/* :where() zera a especificidade: senão esta regra ganha das classes .gl-btn--* */
+:where(.gl) :where(button, input, select, textarea) { font: inherit; color: inherit; }
+:where(.gl) button { cursor: pointer; }
+.gl :focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.gl svg.lucide { width: 1.2em; height: 1.2em; stroke-width: 1.75; flex-shrink: 0; }
+.gl .num { font-variant-numeric: tabular-nums; }
+:where(.gl) :where(b, strong) { font-weight: var(--fw-bold); }
+.gl-scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--c-line-strong) transparent; -webkit-overflow-scrolling: touch; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Texto ---------- */
+.gl-h1 { margin: 0; font-size: var(--fs-3xl); font-weight: var(--fw-bold); line-height: var(--lh-heading); letter-spacing: var(--tr-title); text-wrap: balance; }
+.gl-h2 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-bold); line-height: var(--lh-heading); letter-spacing: var(--tr-title); }
+.gl-overline { margin: 0; font-size: var(--fs-overline); font-weight: var(--fw-bold); letter-spacing: var(--tr-overline); text-transform: uppercase; color: var(--c-faint); }
+.gl-overline--accent { color: var(--c-action); }
+.gl-muted { color: var(--c-text-muted); }
+
+/* marca: ponto íris + "GoLive Mini" */
+.brand { margin: 0; display: inline-flex; align-items: center; gap: 10px; font-weight: var(--fw-bold); letter-spacing: var(--tr-title); white-space: nowrap; }
+.logo-dot { width: 10px; height: 10px; border-radius: 3px; flex: none; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in oklch, var(--accent) 18%, transparent); }
+
+/* ---------- Botões ---------- */
+.gl-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  min-height: var(--tap); padding: 0 var(--s-4); border-radius: var(--r-sm);
+  border: 1px solid transparent; font-size: var(--fs-md); font-weight: var(--fw-medium);
+  text-decoration: none; white-space: nowrap;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.gl-btn:active:not(:disabled) { transform: scale(.97); }
+.gl-btn--lg { min-height: 50px; padding: 0 var(--s-5); font-size: var(--fs-lg); border-radius: var(--r-md); }
+/* UMA cor sólida de acento, sem gradiente: o acento só aparece onde tem ação */
+.gl-btn--primary { background: var(--c-action); color: var(--c-on-action); font-weight: var(--fw-bold); }
+.gl-btn--secondary { background: var(--c-surface-2); color: var(--c-text); border-color: var(--c-line); }
+.gl-btn--ghost { background: transparent; color: var(--c-text-muted); }
+.gl-btn--danger { background: transparent; color: var(--c-alert); border-color: var(--c-line); }
+.gl-btn--icon { width: var(--tap); padding: 0; }
+.gl-btn[aria-pressed="true"] { background: var(--c-press); color: var(--c-text); border-color: var(--c-line); }
+/* Passar o mouse só onde tem mouse: no toque o "hover" grudava depois do dedo
+   sair. No toque quem responde é o :active (apertado). */
+@media (hover: hover) {
+  .gl-btn--primary:hover { background: var(--c-action-hover); }
+  .gl-btn--secondary:not([aria-pressed="true"]):hover { background: var(--c-surface-3); border-color: var(--c-line-strong); }
+  .gl-btn--ghost:not([aria-pressed="true"]):hover { background: var(--c-hover); color: var(--c-text); }
+  .gl-btn--danger:hover { background: var(--c-alert); border-color: transparent; color: var(--c-on-action); }
+  .gl-ctl:hover { background: var(--c-surface-3); border-color: var(--c-line-strong); }
+  .gl-ctl[aria-pressed="true"]:hover { background: var(--c-action-hover); }
+  .gl-ctl.is-off:hover { background: var(--c-alert-hover); }
+  .gl-menu__item:hover { background: var(--c-hover); }
+  .gl-toast .gl-btn--ghost:hover { background: var(--c-hover); }
+}
+.gl-btn--primary:active { background: var(--c-action-hover); }
+.gl-btn--secondary:not([aria-pressed="true"]):active, .gl-btn--ghost:not([aria-pressed="true"]):active { background: var(--c-press); }
+.gl-btn--danger:active { background: var(--c-alert); color: var(--c-on-action); }
+
+/* Botão da barra da sala: "squircle" com ícone em cima e texto embaixo */
+.gl-ctl {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  width: var(--ctl-w); height: var(--ctl-h); padding: 0; border-radius: 14px;
+  border: 1px solid var(--c-line); background: var(--c-surface-2); color: var(--c-text);
+  font-size: 12px; font-weight: var(--fw-medium); line-height: 1.1;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.gl-ctl svg.lucide { width: 22px; height: 22px; }
+.gl-ctl:active { transform: scale(.94); }
+/* "ligado" (mão, tela, Mais aberto): acento sólido; não é alerta, é "ativo" */
+.gl-ctl[aria-pressed="true"] { background: var(--c-active); border-color: transparent; color: var(--c-on-action); }
+/* mic/câmera nascem desligados: vermelho sólido, estado inequívoco */
+.gl-ctl.is-off { background: var(--c-alert); border-color: transparent; color: var(--c-on-action); }
+/* mão levantada: âmbar, como sempre foi no GoLive */
+#hand-btn[aria-pressed="true"], .gl-ctl[data-proxy="hand"][aria-pressed="true"] { background: var(--c-hand); color: var(--c-on-hand); }
+.gl-ctl[data-tip]:hover::after, .gl-ctl[data-tip]:focus-visible::after {
+  content: attr(data-tip); position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);
+  padding: 5px 9px; border-radius: var(--r-sm); background: var(--glass); color: var(--c-text);
+  border: 1px solid var(--c-line-strong); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  font-size: 12px; font-weight: var(--fw-regular); white-space: nowrap; pointer-events: none; box-shadow: var(--sh-2);
+}
+
+/* ---------- Campos ---------- */
+.gl-field { display: flex; flex-direction: column; gap: 6px; }
+.gl-label { font-size: var(--fs-overline); font-weight: var(--fw-bold); letter-spacing: var(--tr-overline); text-transform: uppercase; color: var(--c-faint); }
+.gl-input {
+  height: 48px; width: 100%; min-width: 0; padding: 0 var(--s-4); border-radius: var(--r-sm);
+  border: 1px solid var(--c-line); background: var(--c-surface-2); color: var(--c-text); font-size: var(--fs-md);
+}
+.gl-input::placeholder { color: var(--c-faint); }
+.gl-input:focus { outline: 2px solid var(--c-focus); outline-offset: 1px; border-color: transparent; }
+.gl-hint { font-size: var(--fs-sm); color: var(--c-text-muted); }
+.input-icon-wrap { position: relative; display: flex; }
+.input-icon-wrap svg.input-icon { position: absolute; left: 14px; top: 50%; translate: 0 -50%; width: 17px; height: 17px; color: var(--c-faint); pointer-events: none; }
+.input-icon-wrap .gl-input { padding-left: 42px; }
+
+/* ---------- Selos e contadores ---------- */
+.gl-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--c-action); color: var(--c-on-action); font-size: 11px; font-weight: var(--fw-bold); }
+/* cronômetro: mono, pra não "dançar" a cada segundo */
+.gl-live { display: inline-flex; align-items: center; gap: var(--s-2); height: 32px; padding: 0 var(--s-3); border-radius: var(--r-sm); background: var(--c-surface-2); color: var(--c-text); font-family: var(--font-mono); font-size: 12.5px; font-weight: var(--fw-medium); }
+.gl-live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c-ok); box-shadow: 0 0 0 3px color-mix(in oklch, var(--c-ok) 22%, transparent); }
+.gl-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--c-line-strong); font-family: var(--font-mono); font-size: 11px; font-weight: var(--fw-medium); color: var(--c-text-2); }
+
+/* ---------- Avatar (círculo = pessoa) ---------- */
+.gl-avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: oklch(99% 0 0); font-weight: var(--fw-bold); flex-shrink: 0; width: 32px; height: 32px; font-size: var(--fs-sm); background: var(--surface-3); }
+.gl-avatar--lg { width: 96px; height: 96px; font-size: var(--fs-4xl); }
+.gl-avatar--iris { background: var(--accent); }
+.gl-avatar--cyan { background: var(--accent-2); color: oklch(18% 0.03 210); }
+.gl-avatar--stone { background: var(--border-lit); color: var(--text); }
+
+/* ---------- Abas ---------- */
+.gl-tabs { display: flex; gap: var(--s-1); border-bottom: 1px solid var(--c-line); padding: 0 var(--s-2); }
+.gl-tab { display: inline-flex; align-items: center; gap: var(--s-2); height: 48px; padding: 0 var(--s-3); border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--c-text-muted); font-size: var(--fs-md); font-weight: var(--fw-medium); }
+.gl-tab[aria-selected="true"] { color: var(--c-text); border-bottom-color: var(--c-action); }
+
+/* ---------- Aviso (pílula de vidro fosco) ---------- */
+.gl-toast { display: flex; align-items: center; gap: var(--s-3); padding: 6px 6px 6px var(--s-4); background: var(--glass); color: var(--c-text); border: 1px solid var(--c-line-strong); border-radius: var(--r-md); box-shadow: var(--sh-3); -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%); }
+.gl-toast__text { font-size: var(--fs-md); font-weight: var(--fw-medium); }
+.gl-toast .gl-btn { min-height: 36px; padding: 0 var(--s-3); font-size: var(--fs-sm); }
+.gl-toast .gl-btn--ghost { color: var(--c-text-muted); }
+.gl-toast .gl-btn--ghost:active { background: var(--c-press); }
+
+/* ---------- Menu (vidro fosco, como os popovers do GoLive) ---------- */
+.gl-menu { display: flex; flex-direction: column; padding: var(--s-2); background: var(--glass); color: var(--c-text); border: 1px solid var(--c-line-strong); border-radius: var(--r-lg); box-shadow: var(--sh-2); -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%); }
+.gl-menu__item { display: flex; align-items: center; gap: var(--s-3); min-height: 50px; padding: var(--s-2) var(--s-3); border: 0; border-radius: var(--r-sm); background: transparent; color: var(--c-text); text-align: left; width: 100%; }
+.gl-menu__item { -webkit-tap-highlight-color: transparent; transition: background var(--dur-1); }
+.gl-menu__item:active:not([disabled]) { background: var(--c-press); }
+.gl-menu__item[disabled] { cursor: default; opacity: .55; }
+.gl-menu__item svg.lucide { width: 20px; height: 20px; color: var(--c-text-muted); }
+.gl-menu__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.gl-menu__title { font-size: var(--fs-md); font-weight: var(--fw-medium); line-height: 1.3; }
+.gl-menu__desc { font-size: 12.5px; color: var(--c-text-muted); line-height: 1.35; }
+
+/* ---------- Quadro de participante ---------- */
+.gl-tile { position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; border-radius: var(--r-md); background: var(--c-surface-2); overflow: hidden; }
+.gl-tile__name { position: absolute; left: var(--s-2); bottom: var(--s-2); max-width: calc(100% - 16px); display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-sm); background: oklch(0% 0 0 / .55); color: var(--c-on-media); font-size: 12.5px; font-weight: var(--fw-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.gl-tile__name svg.lucide { width: 15px; height: 15px; }
+.gl-tile__flag { position: absolute; top: var(--s-2); left: var(--s-2); display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--r-sm); background: var(--c-hand); color: var(--c-on-hand); font-size: 12px; font-weight: var(--fw-bold); }
+.gl-tile__flag svg.lucide { width: 14px; height: 14px; }
+
+/* ---------- Movimento reduzido ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}

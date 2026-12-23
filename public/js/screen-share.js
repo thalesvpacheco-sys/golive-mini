@@ -5,8 +5,8 @@
 import { state } from './state.js';
 import { setSharingScreen, attachScreen } from './participants.js';
 import { PRESETS, getQuality, videoConstraints, clearQualityOverride } from './quality.js';
-import { showToast } from './controls.js';
-import { t } from './i18n.js';
+import { showToast, dismissToast, renderBar } from './controls.js';
+import { t, tx } from './i18n.js';
 
 const { Track, AudioPresets } = window.LivekitClient;
 
@@ -102,6 +102,12 @@ export async function toggleScreenShare() {
   state.isScreenSharing = true;
   attachScreen('local', 'video', track);
   setSharingScreen('local', true);
+  renderBar();
+  // fica na tela enquanto durar: ninguém esquece que está mostrando a tela
+  showToast(tx('Você está mostrando sua tela', "You're sharing your screen"), {
+    icon: 'monitor-up', red: true, sticky: true, id: 'share',
+    actions: [{ label: tx('Parar', 'Stop'), primary: true, run: () => stopScreenShare() }],
+  });
 
   // Sem faixa de áudio = escolheu uma JANELA (o Chrome não captura som de
   // janela) ou desmarcou a opção no seletor. Avisa em vez de deixar o outro
@@ -123,6 +129,8 @@ export function screenShareEnded() {
   clearQualityOverride(); // a queda automática vale só pra essa transmissão
   attachScreen('local', 'video', null);
   setSharingScreen('local', false);
+  dismissToast('share');
+  renderBar();
 }
 
 export function resetScreenShare() {

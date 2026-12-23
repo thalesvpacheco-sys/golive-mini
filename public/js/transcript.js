@@ -3,14 +3,19 @@
 // manda o texto pela sala. Como cada um só escuta a si mesmo, o nome de quem
 // falou vem de graça. Todo mundo vai juntando as falas na memória da aba e
 // pode baixar um .txt no fim — a ideia é jogar esse texto no Gemini/Claude
-// pra montar a ata. Nada fica guardado no servidor.
+// pra fazer um resumo. Nada fica guardado no servidor.
 //
 // Ligar/desligar vale pra sala inteira (o servidor avisa todo mundo), mas cada
 // um só transcreve enquanto o próprio mic está ligado — mic mudo não vira texto.
 
 import { dom, state } from './state.js';
 import { showToast } from './controls.js';
-import { t, lang, ready as i18nReady } from './i18n.js';
+import { t, tx, lang } from './i18n.js';
+import { stickerText } from './stickers.js';
+import { nearBottom, toBottom, setTab, onTabChange } from './chat.js';
+
+const ATA_MAX = 200; // linhas na tela; o .txt baixado tem todas
+let ataNew = 0; // falas que chegaram enquanto você lia lá em cima
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -45,6 +50,7 @@ function ataStatus() {
 
 function publishAtaStatus() {
   dom.appEl.dataset.ata = tr.on ? 'on' : 'off';
+  renderStatus();
   const status = ataStatus();
   if (status === tr.lastAta || !state.room) return;
   tr.lastAta = status;
@@ -54,28 +60,64 @@ function publishAtaStatus() {
 const pad = (n) => String(n).padStart(2, '0');
 const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-// painel ao vivo: mostra exatamente o que vai pro .txt (só frases finais)
+// painel ao vivo: mostra exatamente o que vai pro .txt (só frases finais).
+// Mesma regra do chat: só desce sozinho se você já estava no fim.
 function renderLine(line) {
   const list = dom.transcriptLines;
-  // só rola pro fim se a pessoa já estava lá embaixo (deixa ler o que passou)
-  const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
-  const li = document.createElement('li');
+  const stick = nearBottom(list);
+  list.querySelector('.ata__off')?.remove();
+  const p = document.createElement('p');
   if (line.marker) {
-    li.className = 'transcript-marker';
-    li.textContent = `${line.marker} · ${hhmm(line.at)}`;
+    p.className = 'ata__marker';
+    p.textContent = `${line.marker} · ${hhmm(line.at)}`;
   } else {
-    li.className = 'transcript-line' + (line.own ? ' own' : '') + (line.chat ? ' chat' : '');
-    const parts = [['tl-time', hhmm(line.at)], ['tl-name', line.name], ['tl-text', line.text]];
-    if (line.chat) parts.splice(1, 0, ['tl-tag', t('transcript.chatTag')]);
-    for (const [cls, txt] of parts) {
-      const span = document.createElement('span');
-      span.className = cls;
-      span.textContent = txt;
-      li.appendChild(span);
-    }
+    p.className = 'ata__line' + (line.own ? ' is-own' : '') + (line.chat ? ' is-chat' : '');
+    const time = document.createElement('time');
+    time.textContent = hhmm(line.at);
+    const who = document.createElement('b');
+    who.textContent = `${line.name}${line.chat ? ` (${t('transcript.chatTag')})` : ''}:`;
+    p.append(time, who, ` ${line.text}`);
   }
-  list.appendChild(li);
-  if (atBottom) list.scrollTop = list.scrollHeight;
+  list.appendChild(p);
+  const rows = list.querySelectorAll('.ata__line, .ata__marker');
+  if (rows.length > ATA_MAX) {
+    for (let i = 0; i < rows.length - ATA_MAX; i++) rows[i].remove();
+    dom.transcriptOlder.hidden = false;
+  }
+  if (stick) {
+    toBottom(list);
+  } else if (!line.marker) {
+    ataNew++;
+    dom.transcriptJump.querySelector('span').textContent = tx(`Voltar pro fim · ${ataNew} ${ataNew === 1 ? 'fala nova' : 'falas novas'}`, `Back to the end · ${ataNew} new ${ataNew === 1 ? 'line' : 'lines'}`);
+    dom.transcriptJump.hidden = false;
+  }
+}
+
+function clearAtaNew() {
+  ataNew = 0;
+  dom.transcriptJump.hidden = true;
+}
+
+// lista vazia: explica o que é a transcrição
+function renderEmptyHint() {
+  const list = dom.transcriptLines;
+  list.querySelector('.ata__off')?.remove();
+  if (list.querySelector('.ata__line, .ata__marker')) return;
+  const p = document.createElement('p');
+  p.className = 'ata__off';
+  p.textContent = tr.on
+    ? tx('As falas aparecem aqui conforme a galera fala, com o nome de quem falou.', 'Speech shows up here as people talk, with the name of who said it.')
+    : tx('A transcrição está desligada. Ligue a chave aqui em cima pra transformar as falas em texto, pra todo mundo da sala.', 'Transcript is off. Flip the switch above to turn speech into text for everyone in the room.');
+  list.appendChild(p);
+}
+
+function renderStatus() {
+  const mine = ataStatus();
+  dom.transcriptLabel.innerHTML = tr.on
+    ? (mine === 'fail'
+      ? tx('<b>Transcrição ligada.</b> Mas seu navegador não transcreve: sua fala não entra. Use Chrome ou Edge.', "<b>Transcript on.</b> But your browser can't transcribe: your speech won't be included. Use Chrome or Edge.")
+      : tx('<b>Transcrição ligada.</b> As falas viram texto com o nome de quem falou.', '<b>Transcript on.</b> Speech becomes text with the name of who said it.'))
+    : tx('<b>Transcrição desligada.</b> Nada do que for falado agora entra.', '<b>Transcript off.</b> Nothing said now gets written down.');
 }
 
 function pushLine(line) {
@@ -91,23 +133,7 @@ function addLine(name, text, own = false, chat = false) {
 // Mensagem do chat entra na ata junto com as falas (link e decisão digitada
 // também são parte da reunião) — só enquanto a transcrição está ligada.
 export function recordChat({ name, text, own = false }) {
-  if (tr.on) addLine(name, text, own, true);
-}
-
-export function isTranscriptView() {
-  return dom.chatPanel.dataset.view === 'transcript';
-}
-
-export function setPanelView(view) {
-  dom.chatPanel.dataset.view = view;
-  dom.chatPanel.querySelectorAll('.panel-tab').forEach((b) => {
-    b.setAttribute('aria-pressed', String(b.dataset.view === view));
-  });
-  if (view === 'chat') {
-    // mensagens que chegaram enquanto a aba de transcrição estava na frente
-    state.unreadChat = 0;
-    dom.chatBadge.hidden = true;
-  }
+  if (tr.on) addLine(name, stickerText(text), own, true);
 }
 
 function createRecognition() {
@@ -174,16 +200,16 @@ export function syncTranscription() {
 function setOn(on, by) {
   if (on === tr.on) return; // reconexão do socket reenvia o estado
   tr.on = on;
-  dom.transcriptBtn.classList.toggle('is-on', on);
-  dom.transcriptBtn.setAttribute('aria-pressed', String(on));
-  dom.callTimer.classList.toggle('transcribing', on);
-  if (by) showToast(t(on ? 'transcript.startedBy' : 'transcript.stoppedBy', { name: by }));
+  dom.transcriptBtn.setAttribute('aria-checked', String(on));
+  dom.callTimer.closest('.gl-live')?.classList.toggle('is-ata', on);
+  if (by) showToast(t(on ? 'transcript.startedBy' : 'transcript.stoppedBy', { name: by }), { icon: 'file-text' });
   if (on && !SpeechRecognition && !tr.warnedUnsupported) {
     tr.warnedUnsupported = true;
-    showToast(t('transcript.unsupported'), { holdMs: 7000 });
+    showToast(t('transcript.unsupported'), { holdMs: 8000, icon: 'file-text' });
   }
   if (on) pushLine({ at: new Date(), marker: t('transcript.markerOn') });
   else if (tr.lines.length) pushLine({ at: new Date(), marker: t('transcript.markerOff') });
+  renderEmptyHint();
   syncTranscription();
 }
 
@@ -207,23 +233,24 @@ function downloadTranscript() {
   const blob = new Blob([header + body + '\n'], { type: 'text/plain;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `transcricao-${state.roomId}-${date}-${pad(start.getHours())}${pad(start.getMinutes())}.txt`;
+  a.download = `${tx('transcricao', 'transcript')}-${state.roomId}-${date}-${pad(start.getHours())}${pad(start.getMinutes())}.txt`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   tr.savedCount = lines.length;
 }
 
 export function initTranscript() {
+  // a chave liga/desliga pra sala toda (o servidor avisa todo mundo)
   dom.transcriptBtn.onclick = () => {
-    // quem liga já vê a aba da transcrição
-    if (!tr.on) setPanelView('transcript');
+    if (!tr.on) setTab('ata'); // quem liga já vê a transcrição
     state.socket.emit('transcript-toggle', { on: !tr.on });
   };
-  dom.chatPanel.querySelectorAll('.panel-tab').forEach((b) => {
-    b.onclick = () => setPanelView(b.dataset.view);
-  });
-  i18nReady.then(() => { dom.transcriptLines.dataset.empty = t('transcript.emptyHint'); });
   dom.transcriptDownloadBtn.onclick = downloadTranscript;
+  dom.transcriptLines.addEventListener('scroll', () => { if (nearBottom(dom.transcriptLines)) clearAtaNew(); }, { passive: true });
+  dom.transcriptJump.addEventListener('click', () => { toBottom(dom.transcriptLines, true); clearAtaNew(); });
+  onTabChange((tab) => { if (tab === 'ata') requestAnimationFrame(() => { if (!ataNew) toBottom(dom.transcriptLines); }); });
+  renderStatus();
+  renderEmptyHint();
   // fechar a aba com transcrição não baixada: o navegador pergunta antes
   window.addEventListener('beforeunload', (e) => {
     if (state.roomId && hasUnsaved()) e.preventDefault();
@@ -250,15 +277,18 @@ export function resetTranscript() {
   syncTranscription(); // para o reconhecimento
   tr.lines = [];
   tr.savedCount = 0;
-  dom.transcriptLines.innerHTML = '';
-  setPanelView('chat');
+  dom.transcriptLines.querySelectorAll('.ata__line, .ata__marker, .ata__off').forEach((el) => el.remove());
+  dom.transcriptOlder.hidden = true;
+  clearAtaNew();
+  setTab('chat');
   tr.denied = false;
   tr.failed = false;
   tr.networkErrors = 0;
   tr.lastAta = null;
   dom.appEl.dataset.ata = 'off';
-  dom.transcriptBtn.classList.remove('is-on');
-  dom.transcriptBtn.setAttribute('aria-pressed', 'false');
+  dom.transcriptBtn.setAttribute('aria-checked', 'false');
   dom.transcriptDownloadBtn.disabled = true;
-  dom.callTimer.classList.remove('transcribing');
+  dom.callTimer.closest('.gl-live')?.classList.remove('is-ata');
+  renderStatus();
+  renderEmptyHint();
 }

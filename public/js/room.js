@@ -1,76 +1,100 @@
 // Entrar/sair da sala. Áudio, vídeo, tela e quem está na sala vêm do LiveKit
-// (SFU: cada um manda a câmera uma vez pro servidor, que distribui); chat,
-// reações e apontador continuam pelo Socket.io.
+// (cada um manda a câmera uma vez pro servidor, que distribui); chat, reações
+// e apontador vão pelo Socket.io. Telas: entrada, sala e "Você saiu da sala".
 
 import { dom, state } from './state.js';
 import { ensureParticipant, attachCamera, attachVoice, attachScreen, removeParticipant, removeElements, setSharingScreen, setSpeaking, updateTile, renderParticipantsList } from './participants.js';
 import { resetLayout } from './layout.js';
-import { spawnReaction, spawnPointerPing, showToast, toggleCinemaMode, setHandButton } from './controls.js';
+import { spawnReaction, spawnPointerPing, showToast, toggleCinemaMode, setHandButton, renderBar, copyRoomLink } from './controls.js';
 import { savedDevices } from './devices.js';
 import { syncMuteWarning } from './mute-warning.js';
-import { t, translateServerMessage } from './i18n.js';
-import { appendChatMessage, clearChat } from './chat.js';
-import { isPanelOpen, resetPanels } from './panels.js';
-import { startNetworkMonitor, stopNetworkMonitor } from './network-stats.js';
+import { t, tx, translateServerMessage } from './i18n.js';
+import { appendChatMessage, clearChat, setTab } from './chat.js';
+import { resetPanels, setPanel } from './panels.js';
+import { startNetworkMonitor, stopNetworkMonitor, onNetworkSample } from './network-stats.js';
 import { screenShareEnded, resetScreenShare } from './screen-share.js';
-import { closeUserMenuFor } from './user-menu.js';
-import { closePopovers } from './popovers.js';
+import { closeUserMenuFor, closeUserMenu } from './user-menu.js';
+import { closePops, closeDialogs } from './menus.js';
 import { closePopout } from './popout.js';
-import { bindTranscriptSocket, resetTranscript, isTranscriptView, isTranscribing, recordChat } from './transcript.js';
+import { exitFull } from './fullscreen.js';
+import { icon } from './icons.js';
+import { playSound, quietFor } from './sounds.js';
+import { applyLight } from './camera-light.js';
+import { bindTranscriptSocket, resetTranscript, isTranscribing, recordChat } from './transcript.js';
 
 const { Room, RoomEvent, Track, VideoPresets, ConnectionQuality } = window.LivekitClient;
 
 const ROOM_ID_PATTERN = /^[a-zA-Z0-9_-]{1,40}$/;
 
-// ---------- pre-fill: link de convite (?room=) tem prioridade, senao ultima sala usada ----------
-// nome também fica salvo (vocês são sempre as mesmas duas pessoas entrando,
-// não faz sentido digitar o nome de novo toda vez).
-// endereço com identidade própria (ex: /pcbr-nacional): as salas dele são
-// separadas das da Toca, e a última sala usada também
+// endereço com identidade própria (data-space no <html>, ex. /pcbr-nacional):
+// as salas dele são separadas destas, e a última sala usada também
 const SPACE = document.documentElement.dataset.space;
 const LAST_ROOM_KEY = SPACE ? `golive-last-room:${SPACE}` : 'golive-last-room';
+const NAME_KEY = 'golive-last-name';
 
-(function prefillJoinForm() {
+// ---------- telas ----------
+
+function show(screen) {
+  dom.joinSection.hidden = screen !== 'entrada';
+  dom.leftSection.hidden = screen !== 'saiu';
+  dom.appEl.hidden = screen !== 'sala';
+  dom.appEl.classList.toggle('active', screen === 'sala');
+  document.body.classList.toggle('in-room', screen === 'sala');
+}
+
+// ---------- pre-fill: link de convite (?room=) tem prioridade, senão a última sala ----------
+// (chamado em initRoom: o texto da dica depende do idioma já detectado)
+function prefillJoinForm() {
   const params = new URLSearchParams(location.search);
   const fromLink = params.get('room');
-  const lastRoom = localStorage.getItem(LAST_ROOM_KEY);
-  dom.roomInput.value = fromLink || lastRoom || '';
-  dom.nameInput.value = localStorage.getItem('golive-last-name') || '';
-  (dom.nameInput.value ? dom.roomInput : dom.nameInput).focus();
-})();
+  dom.roomInput.value = fromLink || localStorage.getItem(LAST_ROOM_KEY) || '';
+  dom.nameInput.value = localStorage.getItem(NAME_KEY) || '';
+  dom.roomHint.textContent = fromLink
+    ? tx('Já veio preenchida pelo link. Não precisa mexer.', 'Filled in from the link. No need to change it.')
+    : tx('Combinem um nome de sala, ou crie uma nova.', 'Agree on a room name, or create a new one.');
+}
 
-// ---------- reconexão ----------
-// Atualiza o statusinho do cabeçalho + a bolinha de "online" conforme o
-// estado da conexão. Centralizado aqui pra socket.js e o Peer não ficarem
-// cada um mexendo direto no DOM do jeito que der.
-function setConnectionState(kind) {
-  if (kind === 'reconnecting') {
-    dom.statusEl.textContent = t('status.reconnecting');
-    dom.onlineDot.classList.add('reconnecting');
-  } else if (kind === 'lost') {
-    dom.statusEl.textContent = t('status.lost');
-    dom.onlineDot.classList.remove('on', 'reconnecting');
-  } else {
-    dom.statusEl.textContent = t('status.connected', { room: state.roomId });
-    dom.onlineDot.classList.remove('reconnecting');
-    dom.onlineDot.classList.add('on');
+// ---------- conexão ----------
+// Texto no topo da sala: "Conexão boa / instável / ruim" pela medição da rede
+// (network-stats.js), e "Reconectando..." / "Conexão perdida" nas quedas.
+let connKind = 'ok';
+let lastTier = 'unknown';
+const TIERS = { good: [['Conexão boa', 'Good connection'], 'ok'], fair: [['Conexão instável', 'Unstable connection'], 'warn'], poor: [['Conexão ruim', 'Poor connection'], 'bad'], unknown: [['Conectado', 'Connected'], 'ok'] };
+
+function renderConn() {
+  let label;
+  let cls;
+  let iconName = 'signal';
+  if (connKind === 'reconnecting') { label = t('status.reconnecting'); cls = 'warn'; iconName = 'refresh-cw'; }
+  else if (connKind === 'lost') { label = t('status.lost'); cls = 'bad'; iconName = 'wifi-off'; }
+  else {
+    const [pair, c] = TIERS[lastTier] || TIERS.unknown;
+    label = tx(pair[0], pair[1]);
+    cls = c;
+    iconName = lastTier === 'poor' ? 'signal-low' : lastTier === 'fair' ? 'signal-medium' : 'signal';
   }
+  dom.connEl.className = `room__conn only-desk is-${cls}`;
+  dom.connEl.innerHTML = `${icon(iconName)}<span>${label}</span>`;
+}
+
+function setConnectionState(kind) {
+  connKind = kind;
+  renderConn();
+  if (kind === 'reconnecting') showToast(t('status.reconnecting'), { icon: 'refresh-cw', id: 'conn', sticky: true });
+  else if (kind === 'lost') showToast(t('status.lost'), { icon: 'wifi-off', id: 'conn', red: true, sticky: true });
+  else dom.toastLayer.querySelector('[data-id="conn"]')?.remove();
 }
 
 // O passe (ticket) vem junto com o token do LiveKit: é ele que diz ao servidor
-// em que sala e com que nome eu entro no chat. `transcribing` serve pro caso de
-// o servidor ter reiniciado no meio da chamada e esquecido o estado da sala.
+// em que sala e com que nome eu entro no chat.
 function joinSocketRoom() {
   if (!state.roomId || !state.ticket) return;
   state.socket.emit('join-room', { ticket: state.ticket, transcribing: isTranscribing() });
 }
 
-// o botão tem um <span> com o texto e a seta em SVG: trocar o textContent do
-// botão inteiro apagava a seta até recarregar a página
-function setJoinButton(key, disabled) {
-  const joinBtn = document.getElementById('join-btn');
-  joinBtn.disabled = disabled;
-  joinBtn.querySelector('[data-i18n]').textContent = t(key);
+function setJoinButton(label, disabled) {
+  dom.joinBtn.disabled = disabled;
+  dom.joinBtn.querySelector('span').textContent = label;
 }
 
 async function fetchToken() {
@@ -84,7 +108,7 @@ async function fetchToken() {
   return body;
 }
 
-// 'local' é a chave do meu bloco; os outros são conhecidos pela identity
+// 'local' é a chave do meu quadro; os outros são conhecidos pela identity
 function keyOf(participant) {
   return participant.isLocal ? 'local' : participant.identity;
 }
@@ -93,8 +117,7 @@ function ensureRemote(participant) {
   return ensureParticipant(participant.identity, { name: participant.name || participant.identity.slice(0, 6) });
 }
 
-// Mic, câmera e tela de cada um saem direto das publicações do LiveKit —
-// não tem mais aviso separado pelo socket que possa se perder numa queda.
+// Mic, câmera e tela de cada um saem direto das publicações do LiveKit.
 function syncParticipant(participant) {
   const key = keyOf(participant);
   const p = state.participants.get(key);
@@ -110,6 +133,7 @@ function syncParticipant(participant) {
   p.hand = Number(attrs.hand) || 0;
   p.ata = attrs.ata || '';
   const sharing = !!participant.getTrackPublication(Track.Source.ScreenShare);
+  if (sharing && !p.sharingScreen && key !== 'local') playSound('screen');
   if (sharing !== p.sharingScreen) setSharingScreen(key, sharing);
   updateTile(p);
   renderParticipantsList();
@@ -122,31 +146,37 @@ function routeTrack(key, source, track) {
   else if (source === Track.Source.ScreenShareAudio) attachScreen(key, 'audio', track);
 }
 
-// "Ocultar vídeo" no menu do botão direito: além de esconder, para de receber
-// a câmera dessa pessoa (o LiveKit deixa de mandar pra mim).
+// "Esconder o vídeo" (menu da pessoa) e "Só áudio" (Mais): além de esconder,
+// para de receber a câmera dessa pessoa (o LiveKit deixa de mandar pra mim).
 export function applyVideoHidden(p) {
   state.room?.remoteParticipants.get(p.peerId)
     ?.getTrackPublication(Track.Source.Camera)
-    ?.setEnabled(!p.videoHidden);
+    ?.setEnabled(!(p.videoHidden || state.audioOnly));
 }
 
-// O navegador pode bloquear som antes de um clique na página; o LiveKit
-// avisa e a gente libera no próximo clique.
-function unlockAudioOnNextClick(room) {
-  if (room.canPlaybackAudio) return;
-  document.addEventListener('pointerdown', () => room.startAudio().catch(() => {}), { once: true });
+// O navegador pode bloquear som antes de um toque na página; o LiveKit avisa
+// e a gente libera no próximo toque (ou no botão do aviso).
+function unlockAudio(room) {
+  if (room.canPlaybackAudio) { dom.toastLayer.querySelector('[data-id="audio"]')?.remove(); return; }
+  const start = () => room.startAudio().catch(() => {});
+  document.addEventListener('pointerdown', start, { once: true });
+  showToast(tx('Toque em qualquer lugar pra ouvir a sala', 'Tap anywhere to hear the room'), {
+    icon: 'volume-2', id: 'audio', holdMs: 15000,
+    actions: [{ label: tx('Ouvir', 'Listen'), primary: true, run: start }],
+  });
 }
 
 function wireRoom(room) {
   room
     .on(RoomEvent.ParticipantConnected, (participant) => {
       const p = ensureRemote(participant);
-      showToast(t('toast.joined', { name: p.name }));
+      showToast(t('toast.joined', { name: p.name }), { icon: 'log-in' });
+      playSound('join');
       syncParticipant(participant);
     })
     .on(RoomEvent.ParticipantDisconnected, (participant) => {
       const p = state.participants.get(participant.identity);
-      if (p) showToast(t('toast.left', { name: p.name }));
+      if (p) { showToast(t('toast.left', { name: p.name }), { icon: 'log-out' }); playSound('leave'); }
       closeUserMenuFor(participant.identity);
       removeParticipant(participant.identity);
     })
@@ -168,7 +198,7 @@ function wireRoom(room) {
     .on(RoomEvent.TrackMuted, (publication, participant) => syncParticipant(participant))
     .on(RoomEvent.TrackUnmuted, (publication, participant) => syncParticipant(participant))
     .on(RoomEvent.LocalTrackPublished, (publication, participant) => {
-      if (publication.source === Track.Source.Camera) attachCamera('local', publication.track);
+      if (publication.source === Track.Source.Camera) { attachCamera('local', publication.track); applyLight(); }
       if (publication.source === Track.Source.ScreenShare) attachScreen('local', 'video', publication.track);
       syncParticipant(participant);
     })
@@ -182,7 +212,13 @@ function wireRoom(room) {
       const before = state.participants.get(keyOf(participant))?.hand;
       syncParticipant(participant);
       const p = state.participants.get(keyOf(participant));
-      if (!participant.isLocal && p?.hand && !before) showToast(t('hand.raised', { name: p.name }));
+      if (!participant.isLocal && p?.hand && !before) {
+        playSound('hand');
+        showToast(t('hand.raised', { name: p.name }), {
+          icon: 'hand',
+          actions: [{ label: tx('Ver fila', 'See line'), primary: true, run: () => setPanel('people', true) }],
+        });
+      }
     })
     .on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
       const talking = new Set(speakers.map(keyOf));
@@ -196,7 +232,7 @@ function wireRoom(room) {
       const lost = quality === ConnectionQuality.Lost;
       if (p && p.lost !== lost) { p.lost = lost; updateTile(p); }
     })
-    .on(RoomEvent.AudioPlaybackStatusChanged, () => unlockAudioOnNextClick(room))
+    .on(RoomEvent.AudioPlaybackStatusChanged, () => unlockAudio(room))
     // quedas de rede: o LiveKit reconecta sozinho, sem refazer a sala
     .on(RoomEvent.Reconnecting, () => setConnectionState('reconnecting'))
     .on(RoomEvent.Reconnected, () => setConnectionState('ok'))
@@ -206,18 +242,15 @@ function wireRoom(room) {
 }
 
 async function joinRoom() {
-  const joinBtn = document.getElementById('join-btn');
-  if (joinBtn.disabled) return; // já tem um "Entrando..." em andamento (ex: Enter apertado 2x)
+  if (dom.joinBtn.disabled) return; // já tem um "Entrando..." em andamento
 
-  // minúsculo: "Reuniao" e "reuniao" eram salas diferentes, e cada um ficava
-  // esperando o outro numa sala vazia
+  // minúsculo: "Galera" e "galera" eram salas diferentes
   const roomId = dom.roomInput.value.trim().toLowerCase();
-  if (!roomId) return showToast(t('alert.noRoom'));
-  if (!ROOM_ID_PATTERN.test(roomId)) {
-    return showToast(t('alert.invalidRoom'));
-  }
+  if (!roomId) { dom.roomInput.focus(); return showToast(t('alert.noRoom')); }
+  if (!ROOM_ID_PATTERN.test(roomId)) return showToast(t('alert.invalidRoom'), { holdMs: 7000 });
 
-  setJoinButton('join.loading', true);
+  setJoinButton(t('join.loading'), true);
+  dom.rejoinBtn.disabled = true;
 
   state.roomId = roomId;
   const typedName = dom.nameInput.value.trim();
@@ -226,7 +259,7 @@ async function joinRoom() {
   const devices = await savedDevices();
 
   localStorage.setItem(LAST_ROOM_KEY, state.roomId);
-  if (typedName) localStorage.setItem('golive-last-name', typedName);
+  if (typedName) localStorage.setItem(NAME_KEY, typedName);
 
   // Entra sem pedir câmera nem mic: o navegador só pergunta quando a pessoa
   // ligar um deles (ver controls.js).
@@ -246,17 +279,18 @@ async function joinRoom() {
     if (state.room !== room) return; // saiu enquanto esperava
     state.myId = identity;
     state.ticket = ticket;
+    quietFor(2500); // quem já estava lá chega junto: sem tocar um som pra cada
     await room.connect(url, token);
   } catch (e) {
     if (state.room !== room) return;
     console.error('Não deu pra entrar na sala:', e);
-    showToast(e.message ? translateServerMessage(e.message) : t('alert.joinErrorDefault'), { holdMs: 6000 });
-    leaveRoom();
+    showToast(e.message ? translateServerMessage(e.message) : t('alert.joinErrorDefault'), { holdMs: 7000, red: true });
+    leaveRoom({ to: 'entrada' });
     return;
   }
   if (state.room !== room) return;
 
-  ensureParticipant('local', { name: `${state.myName} (${t('participant.you')})`, isLocal: true });
+  ensureParticipant('local', { name: state.myName, isLocal: true });
   // quem já estava na sala antes de mim
   room.remoteParticipants.forEach((participant) => {
     ensureRemote(participant);
@@ -265,13 +299,28 @@ async function joinRoom() {
     });
     syncParticipant(participant);
   });
-  unlockAudioOnNextClick(room);
 
-  dom.joinSection.style.display = 'none';
-  dom.appEl.classList.add('active');
+  document.querySelectorAll('.js-room-name').forEach((el) => { el.textContent = state.roomId; });
+  show('sala');
+  resetPanels();
+  setTab('chat');
+  renderBar();
   state.callStartedAt = Date.now();
+  dom.callTimer.textContent = '0:00';
   setConnectionState('ok');
   startNetworkMonitor();
+  unlockAudio(room);
+  setJoinButton(t('join.button'), false);
+  dom.rejoinBtn.disabled = false;
+
+  // dica das regras de clique, só na primeira vez neste navegador
+  if (!localStorage.getItem('golive-dica')) {
+    localStorage.setItem('golive-dica', '1');
+    const touch = matchMedia('(hover: none)').matches;
+    setTimeout(() => showToast(touch ? tx('Dica: toque num quadro pra ampliar', 'Tip: tap a tile to enlarge it') : tx('Dica: 1 clique amplia · 2 cliques, tela cheia', 'Tip: 1 click enlarges · 2 clicks, fullscreen'), {
+      icon: 'mouse-pointer-click', holdMs: 9000, actions: [{ label: tx('Entendi', 'Got it'), primary: true, run: () => {} }],
+    }), 700);
+  }
 
   bindTranscriptSocket(); // antes do join: o servidor responde se a sala já está transcrevendo
   joinSocketRoom();
@@ -281,32 +330,32 @@ async function joinRoom() {
     spawnReaction(emoji, sender?.name);
   });
 
-  // apontador ao vivo do outro lado — a posição já vem em % (ver app.js),
-  // então funciona igual dos dois lados independente do tamanho de tela.
+  // apontador do outro lado — a posição já vem em % (ver app.js)
   state.socket.on('pointer', ({ peerId: fromId, x, y, sharer }) => {
     const sender = state.participants.get(fromId);
-    // `sharer` = de quem é a tela apontada (pode haver várias transmissões)
+    // `sharer` = de quem é a tela apontada (pode haver várias)
     const sharerId = sharer === state.myId ? 'local' : sharer;
     spawnPointerPing(x, y, sender?.name, sharerId);
   });
 
-  // mensagem de chat de outra pessoa (a minha própria já foi desenhada na
-  // hora do envio, otimista — ver app.js). Se o painel estiver fechado,
-  // acende a bolinha vermelha no ícone em vez de deixar passar batido.
+  // mensagem de outra pessoa (a minha já foi desenhada na hora do envio)
   state.socket.on('chat-message', ({ peerId: fromId, name, text }) => {
     const author = name || state.participants.get(fromId)?.name;
     appendChatMessage({ name: author, text, own: false });
     recordChat({ name: author, text });
-    if (!isPanelOpen('chat') || isTranscriptView()) {
-      state.unreadChat += 1;
-      dom.chatBadge.hidden = false;
-    }
   });
 }
 
-function leaveRoom() {
+// to: 'saiu' (clicou em Sair) | 'entrada' (deu erro ao entrar, ou "Ir pro início")
+function leaveRoom({ to = 'saiu' } = {}) {
+  const stayedMs = state.callStartedAt ? Date.now() - state.callStartedAt : 0;
   closePopout(); // o palco volta pra página antes de tudo ser desmontado
+  exitFull();
+  closePops();
+  closeUserMenu();
+  closeDialogs();
   resetTranscript(); // ainda com roomId: baixa o .txt se teve fala
+  const leftRoom = state.roomId;
   state.roomId = '';
   resetScreenShare();
   const room = state.room;
@@ -330,28 +379,27 @@ function leaveRoom() {
   setHandButton(false);
   state.camEnabled = false;
   state.isScreenSharing = false;
+  state.audioOnly = false;
   toggleCinemaMode(false); // não faz sentido sair da sala e a próxima ficar no escuro
 
-  resetLayout(); // sem blocos, o palco volta pro convite vazio (e sai da tela cheia)
-  dom.stageBubbles.classList.remove('merged');
-  dom.micBtn.classList.add('off');
-  dom.camBtn.classList.add('off'); dom.camBtn.disabled = false;
-  closePopovers();
-  dom.participantsList.innerHTML = '';
-  dom.participantsCount.textContent = '0';
+  resetLayout();
+  renderBar();
+  renderParticipantsList();
   clearChat();
-  resetPanels(); // volta pro padrão do tamanho de tela atual, não "tudo fechado"
-  state.unreadChat = 0;
-  dom.chatBadge.hidden = true;
   state.callStartedAt = null;
-  dom.callTimer.textContent = '00:00';
+  connKind = 'ok';
+  dom.toastLayer.querySelectorAll('[data-id]').forEach((el) => el.remove());
 
-  dom.appEl.classList.remove('active');
-  dom.joinSection.style.display = 'flex';
-  dom.statusEl.textContent = t('status.disconnected');
-  dom.onlineDot.classList.remove('on', 'reconnecting');
-
-  setJoinButton('join.button', false);
+  setJoinButton(t('join.button'), false);
+  dom.rejoinBtn.disabled = false;
+  if (to === 'saiu' && leftRoom) {
+    const min = Math.round(stayedMs / 60000);
+    dom.leftTime.textContent = min < 1 ? tx('Você ficou menos de um minuto', 'You stayed less than a minute')
+      : min === 1 ? tx('Você ficou 1 minuto', 'You stayed 1 minute') : tx(`Você ficou ${min} minutos`, `You stayed ${min} minutes`);
+    show('saiu');
+  } else {
+    show('entrada');
+  }
 
   state.socket.connect();
 }
@@ -370,28 +418,21 @@ export function initRoom() {
   // O Socket.io reconecta sozinho; o servidor esqueceu em que sala a gente
   // estava (só pro chat/reações), então reentra.
   state.socket.on('connect', joinSocketRoom);
+  onNetworkSample((s) => { lastTier = s.tier; if (connKind === 'ok') renderConn(); });
 
-  dom.joinSection.style.display = 'flex';
+  prefillJoinForm();
+  show('entrada');
+  // no celular o foco abriria o teclado por cima da tela de entrada
+  if (matchMedia('(hover: hover)').matches) (dom.nameInput.value ? dom.roomInput : dom.nameInput).focus();
 
-  document.getElementById('join-btn').onclick = joinRoom;
-  document.getElementById('create-room-btn').onclick = () => {
+  dom.joinForm.addEventListener('submit', (e) => { e.preventDefault(); joinRoom(); });
+  dom.createRoomBtn.onclick = () => {
     dom.roomInput.value = randomRoomId();
-    (dom.nameInput.value.trim() ? document.getElementById('join-btn') : dom.nameInput).focus();
+    dom.roomHint.textContent = tx('Sala nova criada. Entre e mande o link pra galera.', 'New room created. Join and send the link to your friends.');
+    (dom.nameInput.value.trim() ? dom.joinBtn : dom.nameInput).focus();
   };
-  document.getElementById('leave-btn').onclick = leaveRoom;
-  // Enter em qualquer um dos dois campos já entra na sala, sem precisar
-  // clicar no botão — detalhe pequeno, mas some com uma fricção boba.
-  [dom.nameInput, dom.roomInput].forEach((el) => {
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom(); });
-  });
-
-  dom.shareRoomBtn.onclick = async () => {
-    const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(state.roomId)}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      showToast(t('share.copied'));
-    } catch (e) {
-      showToast(t('share.manualCopy', { url }));
-    }
-  };
+  document.querySelectorAll('.js-leave').forEach((b) => { b.onclick = () => leaveRoom(); });
+  dom.rejoinBtn.onclick = () => joinRoom();
+  dom.homeBtn.onclick = () => show('entrada');
+  document.querySelectorAll('.js-copy').forEach((b) => { b.onclick = copyRoomLink; });
 }

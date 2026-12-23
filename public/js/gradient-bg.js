@@ -6,7 +6,7 @@
 // (breathingRange), a cada frame, e o radial-gradient é redesenhado com
 // esse valor via requestAnimationFrame. framer-motion ali só cuidava da
 // ENTRADA (fade + scale ao montar) — isso vira uma transição comum de CSS
-// aqui (ver .agb-wrap/.agb-in em style.css). Ou seja: não é "inspirado
+// aqui (ver .agb-wrap/.agb-in em css/sala.css). Ou seja: não é "inspirado
 // em", é o mesmo mecanismo, linha a linha.
 //
 // Cores: em vez do arco-íris neon do demo genérico, usamos os tokens da

@@ -1,69 +1,84 @@
 // Estado global compartilhado entre os módulos + referências de DOM.
-// Fica tudo num objeto só (`state`) pra não espalhar `let` soltos pelos arquivos.
+// Os ids são os do public/index.html.
+
+const $ = (id) => document.getElementById(id);
 
 export const dom = {
-  joinSection: document.getElementById('join-section'),
-  nameInput: document.getElementById('name-input'),
-  roomInput: document.getElementById('room-input'),
-  statusEl: document.getElementById('status'),
-  onlineDot: document.getElementById('online-dot'),
-  shareRoomBtn: document.getElementById('share-room-btn'),
-  appEl: document.getElementById('app'),
-  toastLayer: document.getElementById('toast-layer'),
-  stage: document.getElementById('stage'),
-  stageEmpty: document.getElementById('stage-empty'),
-  stageBubbles: document.getElementById('stage-bubbles'),
-  tiles: document.getElementById('tiles'),
-  reactionsLayer: document.getElementById('reactions-layer'),
-  stageToolbar: document.getElementById('stage-toolbar'),
-  layoutBtn: document.getElementById('layout-btn'),
-  stripBtn: document.getElementById('strip-btn'),
-  noVideoBtn: document.getElementById('novideo-btn'),
-  followBtn: document.getElementById('follow-btn'),
-  popoutBtn: document.getElementById('popout-btn'),
-  stripHandle: document.getElementById('strip-handle'),
-  fullscreenBtn: document.getElementById('fullscreen-btn'),
-  controlBar: document.getElementById('control-bar'),
-  micBtn: document.getElementById('mic-btn'),
-  camBtn: document.getElementById('cam-btn'),
-  screenBtn: document.getElementById('screen-btn'),
-  cinemaBtn: document.getElementById('cinema-btn'),
-  handBtn: document.getElementById('hand-btn'),
-  devicesPicker: document.getElementById('devices-picker'),
-  devicesNote: document.getElementById('devices-note'),
-  deviceOutputField: document.getElementById('device-output-field'),
-  qualityBtn: document.getElementById('quality-btn'),
-  qualityPicker: document.getElementById('quality-picker'),
-  qualityStats: document.getElementById('quality-stats'),
-  qualityDot: document.getElementById('quality-dot'),
-  userMenu: document.getElementById('user-menu'),
-  userMenuName: document.getElementById('user-menu-name'),
-  userMenuVoice: document.getElementById('user-menu-voice'),
-  userMenuVoiceValue: document.getElementById('user-menu-voice-value'),
-  userMenuStream: document.getElementById('user-menu-stream'),
-  userMenuStreamValue: document.getElementById('user-menu-stream-value'),
-  userMenuStreamRow: document.getElementById('user-menu-stream-row'),
-  userMenuMute: document.getElementById('user-menu-mute'),
-  userMenuAudio: document.getElementById('user-menu-audio'),
-  userMenuActions: document.getElementById('user-menu-actions'),
-  themeBtn: document.getElementById('theme-btn'),
-  themePicker: document.getElementById('theme-picker'),
-  participantsBtn: document.getElementById('participants-btn'),
-  participantsPanel: document.getElementById('participants-panel'),
-  participantsClose: document.getElementById('participants-close'),
-  participantsList: document.getElementById('participants-list'),
-  participantsCount: document.getElementById('participants-count'),
-  callTimer: document.getElementById('call-timer'),
-  chatBtn: document.getElementById('chat-btn'),
-  chatBadge: document.getElementById('chat-badge'),
-  chatPanel: document.getElementById('chat-panel'),
-  chatClose: document.getElementById('chat-close'),
-  chatMessages: document.getElementById('chat-messages'),
-  chatForm: document.getElementById('chat-form'),
-  chatInput: document.getElementById('chat-input'),
-  transcriptBtn: document.getElementById('transcript-btn'),
-  transcriptDownloadBtn: document.getElementById('transcript-download-btn'),
-  transcriptLines: document.getElementById('transcript-lines'),
+  // entrada e saída
+  joinSection: $('tela-entrada'),
+  joinForm: $('join-form'),
+  nameInput: $('name-input'),
+  roomInput: $('room-input'),
+  roomHint: $('room-hint'),
+  joinBtn: $('join-btn'),
+  createRoomBtn: $('create-room-btn'),
+  leftSection: $('tela-saiu'),
+  leftTime: $('left-time'),
+  rejoinBtn: $('rejoin-btn'),
+  homeBtn: $('home-btn'),
+
+  // sala
+  appEl: $('app'),
+  connEl: $('conn'),
+  callTimer: $('call-timer'),
+  peopleBtn: $('people-btn'),
+  chatBtn: $('chat-btn'),
+  toastLayer: $('toasts'),
+  stage: $('stage'),
+  stageEmpty: $('empty'),
+  emptyTitle: $('empty-title'),
+  emptyText: $('empty-text'),
+  tiles: $('tiles'),
+  stripHandle: $('strip-handle'),
+  reactionsLayer: $('reactions-layer'),
+  reactionsList: $('reactions'),
+  fullbar: $('fullbar'),
+  exitFullBtn: $('exit-full'),
+  dockBtn: $('stage-dock-btn'),
+  stagePlaceholder: $('stage-placeholder'),
+
+  // barra
+  micBtn: $('mic-btn'),
+  camBtn: $('cam-btn'),
+  screenBtn: $('screen-btn'),
+  handBtn: $('hand-btn'),
+  thumbBtn: $('thumb-btn'),
+  tray: $('tray'),
+  moreBtn: $('more-btn'),
+  moreMenu: $('menu'),
+  scrim: $('scrim'),
+
+  // pessoas
+  participantsPanel: $('people-panel'),
+  queueList: $('queue'),
+  participantsList: $('people-list'),
+
+  // chat e ata
+  chatPanel: $('chat-panel'),
+  tabChat: $('tab-chat'),
+  tabAta: $('tab-ata'),
+  paneChat: $('pane-chat'),
+  paneAta: $('pane-ata'),
+  chatMessages: $('chat-list'),
+  chatJump: $('chat-jump'),
+  chatForm: $('chat-form'),
+  chatInput: $('chat-input'),
+  transcriptBtn: $('ata-switch'),
+  transcriptLabel: $('ata-label'),
+  transcriptLines: $('ata-list'),
+  transcriptOlder: $('ata-older'),
+  transcriptJump: $('ata-jump'),
+  transcriptDownloadBtn: $('ata-download'),
+
+  // menus e janelas
+  userMenu: $('pmenu'),
+  devicesPicker: $('dlg-devices'),
+  devicesNote: $('devices-note'),
+  deviceOutputField: $('device-output-field'),
+  qualityDialog: $('dlg-quality'),
+  qualityStats: $('quality-stats'),
+  keysDialog: $('dlg-keys'),
+  themeDialog: $('dlg-theme'),
 };
 
 export const state = {
@@ -80,9 +95,22 @@ export const state = {
   camEnabled: false,
   isScreenSharing: false,
   cinemaMode: false,
+  audioOnly: false, // "Só áudio": para de receber a câmera dos outros
   myName: '',
-  myColor: '',
   roomId: '',
-  callStartedAt: null, // Date.now() de quando entrei na sala — cronômetro do header
+  callStartedAt: null, // Date.now() de quando entrei na sala — cronômetro do topo
   unreadChat: 0,
 };
+
+// celular < 600 · tablet 600–1099 · computador ≥ 1100 (o mesmo do CSS)
+export function bp() {
+  const w = window.innerWidth;
+  return w < 600 ? 'mobile' : w < 1100 ? 'tablet' : 'desk';
+}
+
+// Zoom da página (no computador o CSS deixa tudo em 90%). O que o navegador
+// mede na tela (getBoundingClientRect, clientX) já vem reduzido, mas o px que
+// a gente escreve no estilo é reduzido de novo: divida por isto antes.
+export function pageZoom(doc = document) {
+  return parseFloat(getComputedStyle(doc.documentElement).zoom) || 1;
+}

@@ -1,43 +1,45 @@
-// Atalhos de teclado (M / F / C / G / H / P / 1–9 / Esc) — só valem DENTRO da sala, e nunca quando o foco está
-// num campo de texto (não faz sentido "M" mutar enquanto alguém digita uma
-// mensagem no chat).
+// Atalhos de teclado (M / F / C / G / H / P / 1–9 / Esc / ?) — só valem DENTRO da sala
+// e nunca enquanto alguém digita (não faz sentido "M" mutar no meio de uma
+// mensagem do chat).
+//
+// Esc fecha o que estiver aberto, nesta ordem: menu → tela cheia → chat →
+// pessoas → destaque (volta pra grade).
 
 import { dom } from './state.js';
-import { toggleMic, toggleFullscreen, toggleCinemaMode } from './controls.js';
+import { toggleMic, toggleCinemaMode } from './controls.js';
 import { isPanelOpen, setPanel } from './panels.js';
 import { toggleLayout, toggleStrip, exitFocus, focusNth } from './layout.js';
 import { togglePopout } from './popout.js';
+import { toggleFullscreen, isFull, exitFull } from './fullscreen.js';
+import { closePops, openDialog, isDialogOpen } from './menus.js';
+import { closeUserMenu } from './user-menu.js';
 
 export function initShortcuts() {
   document.addEventListener('keydown', (e) => {
     if (!dom.appEl.classList.contains('active')) return;
     const tag = document.activeElement?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     // Ctrl+P, Ctrl+1 etc. são do navegador (imprimir, trocar de aba)
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isDialogOpen()) return; // a janela aberta fecha sozinha no Esc
 
-    if (e.key === 'm' || e.key === 'M') {
-      toggleMic();
-    } else if (e.key === 'f' || e.key === 'F') {
-      toggleFullscreen();
-    } else if (e.key === 'c' || e.key === 'C') {
-      toggleCinemaMode();
-    } else if (e.key === 'g' || e.key === 'G') {
-      toggleLayout();
-    } else if (e.key === 'h' || e.key === 'H') {
-      toggleStrip();
-    } else if (e.key === 'p' || e.key === 'P') {
-      togglePopout();
-    } else if (/^[1-9]$/.test(e.key)) {
-      focusNth(Number(e.key));
-    } else if (e.key === 'Escape') {
-      // os popovers de qualidade/tema fecham sozinhos no Escape (é
-      // comportamento nativo do atributo popover), então aqui só sobram os
-      // painéis — chat primeiro, que é o que costuma estar aberto por último —
-      // e depois o foco do palco, que volta pra grade.
-      if (isPanelOpen('chat')) setPanel('chat', false);
-      else if (isPanelOpen('people')) setPanel('people', false);
-      else exitFocus();
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k === 'Escape') {
+      if (dom.userMenu.matches(':popover-open')) return closeUserMenu();
+      if (closePops()) return;
+      if (isFull()) return exitFull();
+      if (isPanelOpen('chat')) return setPanel('chat', false);
+      if (isPanelOpen('people')) return setPanel('people', false);
+      exitFocus();
+      return;
     }
+    if (k === 'm') toggleMic();
+    else if (k === 'f') toggleFullscreen();
+    else if (k === 'c') toggleCinemaMode();
+    else if (k === 'g') toggleLayout();
+    else if (k === 'h') toggleStrip();
+    else if (k === 'p') togglePopout();
+    else if (k === '?') openDialog('keys');
+    else if (/^[1-9]$/.test(k)) focusNth(Number(k));
   });
 }

@@ -6,8 +6,8 @@
 // assim nunca abre o microfone de surpresa em quem nunca ligou.
 
 import { state } from './state.js';
-import { showToast } from './controls.js';
-import { t } from './i18n.js';
+import { showToast, toggleMic } from './controls.js';
+import { t, tx } from './i18n.js';
 
 const TICK_MS = 100;
 const LOUD_RMS = 0.025; // volume a partir do qual conta como fala
@@ -56,7 +56,10 @@ async function start() {
       if (loud >= LOUD_TICKS && Date.now() - lastWarn > COOLDOWN_MS) {
         lastWarn = Date.now();
         loud = 0;
-        showToast(t('mute.speaking'), { holdMs: 4500 });
+        showToast(t('mute.speaking'), {
+          holdMs: 6000, icon: 'mic-off', red: true, id: 'mute',
+          actions: [{ label: tx('Ligar microfone', 'Turn mic on'), primary: true, run: () => toggleMic() }],
+        });
       }
     }, TICK_MS);
   } catch (e) {

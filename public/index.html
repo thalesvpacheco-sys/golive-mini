@@ -2,320 +2,327 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#0E0F13" />
+<!-- resizes-content: no Android o teclado encolhe a página em vez de cobrir o chat -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+<meta name="theme-color" content="#07090E" />
 <script>
   // aplica o tema salvo ANTES de qualquer CSS pintar a tela — script inline
   // e síncrono de propósito (roda antes do <link rel="stylesheet">). Sem
-  // isso, a tela nasceria sempre no tema padrão por uma fração de segundo e
-  // só trocaria pro tema salvo depois que o módulo JS carregasse — um
-  // "flash" visível toda vez que a pessoa abrir o app com outro tema salvo.
+  // isso, a tela nasceria sempre no grafite por uma fração de segundo e só
+  // trocaria pro tema salvo depois que o módulo JS carregasse.
   try {
     var t = localStorage.getItem('golive-theme');
     if (t === 'white' || t === 'black') document.documentElement.dataset.theme = t;
   } catch (e) {}
 </script>
 <title>GoLive Mini</title>
+<link rel="icon" href="/app/icon.svg" type="image/svg+xml">
+<!-- "Adicionar à tela de início": abre como app, sem a barra do navegador -->
+<link rel="manifest" href="/app/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/app/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GoLive">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- Inter pra tudo (com tracking negativo nos títulos, que é o que dá a
-     leitura "produto de engenharia") + JetBrains Mono só pros números que
-     mudam sozinhos: cronômetro e métricas. Número em fonte proporcional
-     "dança" a cada segundo; em mono, fica parado. -->
+<!-- Inter pra tudo (com tracking negativo nos títulos) + JetBrains Mono só
+     pros números que mudam sozinhos: cronômetro e métricas. Número em fonte
+     proporcional "dança" a cada segundo; em mono, fica parado. -->
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/style.css">
+<!-- design system (cores, temas, componentes) + a tela da sala -->
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/sala.css">
 <script src="https://unpkg.com/livekit-client@2.22.3/dist/livekit-client.umd.js"></script>
-<!-- lottie-web: o mesmo motor que o DotLottieReact (React) usa por baixo,
-     só que em JS puro — dá pra tocar o MESMO arquivo .json de animação sem
-     precisar de React/build step nenhum. -->
+<!-- lottie-web: toca o mascote da entrada (o mesmo .json do componente
+     original, sem React) -->
 <script src="https://unpkg.com/lottie-web@5.12.2/build/player/lottie.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 </head>
-<body>
+<body class="gl">
 
-<!-- fora de #app de propósito: os toasts (erro de sala/mídia, entrou/saiu)
-     também aparecem na tela de entrada, antes de #app virar .active — ver
-     room.js. É position:fixed, então a posição no DOM não muda o layout. -->
-<div id="toast-layer" aria-live="polite"></div>
+<!-- avisos: fora da sala de propósito, pra aparecer também na entrada (erro
+     de sala, permissão). Na tela cheia de verdade eles entram no palco. -->
+<div class="toasts" id="toasts" aria-live="polite"></div>
 
-<div id="join-section">
-  <div class="join-hero">
+<!-- ================= ENTRADA ================= -->
+<main class="entry" id="tela-entrada" hidden>
+  <section class="entry__brand">
     <div class="join-mascot" id="join-mascot" aria-hidden="true"></div>
     <h1 class="brand"><span class="logo-dot" aria-hidden="true"></span>GoLive Mini</h1>
     <p class="join-tagline" data-i18n="join.tagline">Compartilhem a tela e assistam juntos, mesmo longe.</p>
-  </div>
-  <div class="join-card">
-    <div class="field">
-      <label for="name-input" data-i18n="join.nameLabel">Seu nome</label>
-      <div class="input-icon-wrap">
-        <svg class="icon input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 7-7h2a7 7 0 0 1 7 7v1"/></svg>
-        <input id="name-input" placeholder="Como você aparece na sala" data-i18n-placeholder="join.namePlaceholder" maxlength="24" />
-      </div>
-    </div>
-    <div class="field">
-      <label for="room-input" data-i18n="join.roomLabel">Sala</label>
-      <div id="join-bar">
+  </section>
+
+  <section class="entry__side">
+    <span class="entry__grip" aria-hidden="true"></span>
+    <form class="entry__form" id="join-form" novalidate>
+      <div class="gl-field">
+        <label class="gl-label" for="name-input" data-i18n="join.nameLabel">Seu nome</label>
         <div class="input-icon-wrap">
-          <svg class="icon input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <input id="room-input" placeholder="ID da sala (combinem um)" data-i18n-placeholder="join.roomPlaceholder" />
+          <i data-icon="user-round" class="input-icon"></i>
+          <input class="gl-input" id="name-input" autocomplete="name" placeholder="Como você aparece na sala" data-i18n-placeholder="join.namePlaceholder" maxlength="40">
         </div>
-        <button id="join-btn" class="btn-primary">
-          <span data-i18n="join.button">Entrar</span>
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-        </button>
       </div>
+      <div class="gl-field">
+        <label class="gl-label" for="room-input" data-i18n="join.roomLabel">Sala</label>
+        <div class="input-icon-wrap">
+          <i data-icon="lock" class="input-icon"></i>
+          <input class="gl-input" id="room-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="nome-da-sala" data-en-placeholder="room-name" maxlength="40">
+        </div>
+        <span class="gl-hint" id="room-hint"></span>
+      </div>
+      <button class="gl-btn gl-btn--primary gl-btn--lg" type="submit" id="join-btn"><span data-i18n="join.button">Entrar</span><i data-icon="arrow-right"></i></button>
+      <div class="entry__or" data-en="or">ou</div>
       <!-- gera um ID difícil de adivinhar: o ID é a única "chave" da sala -->
-      <button id="create-room-btn" type="button" class="link-btn" data-i18n="join.createRoom">Criar sala nova</button>
+      <button class="gl-btn gl-btn--secondary" type="button" id="create-room-btn" data-i18n="join.createRoom">Criar sala nova</button>
+    </form>
+    <ul class="entry__points">
+      <li><i data-icon="check"></i><span data-en="Nothing to install">Sem baixar nada</span></li>
+      <li><i data-icon="check"></i><span data-en="No sign-up">Sem criar conta</span></li>
+      <li><i data-icon="check"></i><span data-en="Only people with the link get in">Só entra quem tem o link</span></li>
+    </ul>
+  </section>
+</main>
+
+<!-- ================= SAÍDA ================= -->
+<main class="left" id="tela-saiu" hidden>
+  <p class="brand left__brand"><span class="logo-dot" aria-hidden="true"></span>GoLive Mini</p>
+  <div class="left__card">
+    <p class="gl-overline gl-overline--accent"><span data-en="Room">Sala</span> <span class="js-room-name"></span></p>
+    <h1 class="gl-h1" data-en="You left the room">Você saiu da sala</h1>
+    <p data-en="The call goes on for whoever stayed. If you left by accident, just go back.">A chamada continua pra quem ficou. Se saiu sem querer, é só voltar.</p>
+    <span class="left__time num" id="left-time"></span>
+    <div class="left__actions">
+      <button type="button" class="gl-btn gl-btn--primary gl-btn--lg" id="rejoin-btn"><i data-icon="log-in"></i><span data-en="Back to the room">Voltar pra sala</span></button>
+      <button type="button" class="gl-btn gl-btn--secondary gl-btn--lg" id="home-btn"><i data-icon="house"></i><span data-en="Go home">Ir pro início</span></button>
     </div>
   </div>
-</div>
+</main>
 
-<!-- ---------- bento ----------
-     3 colunas x 3 linhas: pessoas | (topo/palco/controles) | chat.
-     A coluna do meio carrega as três faixas, então a barra de config e o
-     dock de controles NÃO atravessam os painéis laterais — cada bloco é um
-     cartão independente com respiro em volta. As larguras das colunas
-     laterais são custom properties registradas (@property, ver style.css)
-     pra poderem ser animadas quando um painel abre/fecha.
+<!-- ================= SALA =================
+     Blocos separados com respiro em volta (o "bento" do GoLive): topo,
+     pessoas, palco, chat e a barra de baixo, cada um num cartão.
      data-people / data-chat guardam o estado dos painéis; quem decide se
-     "aberto" significa coluna do bento (desktop) ou gaveta por cima
-     (celular) é só o CSS — ver panels.js. -->
-<div id="app" data-people="closed" data-chat="closed">
-
-  <header id="topbar">
-    <div class="topbar-lead">
-      <span class="online-dot" id="online-dot"></span>
-      <span id="status" data-i18n="status.disconnected">Não conectado</span>
+     "aberto" é coluna (computador), gaveta (tablet) ou folha (celular) é o
+     CSS — ver panels.js. -->
+<div class="room" id="app" data-people="closed" data-chat="closed" hidden>
+  <header class="room__top">
+    <p class="brand room__brand"><span class="logo-dot" aria-hidden="true"></span><span class="no-mobile">GoLive Mini</span></p>
+    <span class="room__sep no-mobile" aria-hidden="true"></span>
+    <div class="room__id">
+      <p class="room__name"><span data-en="Room">Sala</span> <b class="js-room-name"></b></p>
     </div>
-
-    <span id="call-timer" aria-label="Duração da chamada" data-i18n-aria="aria.callTimer">00:00</span>
-
-    <div class="topbar-actions">
-      <button id="quality-btn" class="icon-btn" popovertarget="quality-picker" title="Qualidade da transmissão" aria-label="Qualidade da transmissão" data-i18n-title="quality.title" data-i18n-aria="quality.title">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
-        <span id="quality-dot" class="quality-dot" hidden aria-hidden="true"></span>
-      </button>
-      <button id="theme-btn" class="icon-btn" popovertarget="theme-picker" title="Tema" aria-label="Tema" data-i18n-title="theme.title" data-i18n-aria="theme.title">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></svg>
-      </button>
-      <button id="share-room-btn" class="icon-btn" aria-label="Compartilhar sala" data-i18n-aria="share.button">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 15l6-6"/><path d="M8.5 13.5l-2 2a3.5 3.5 0 0 0 5 5l3-3a3.5 3.5 0 0 0 0-5"/><path d="M15.5 10.5l2-2a3.5 3.5 0 0 0-5-5l-3 3a3.5 3.5 0 0 0 0 5"/></svg>
-      </button>
-
-      <span class="control-divider" aria-hidden="true"></span>
-
-      <button id="participants-btn" class="icon-btn" aria-label="Ver participantes" data-i18n-aria="aria.participants">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/><path d="M17 8a3 3 0 1 0 0-5.9"/><path d="M23 21v-2a5 5 0 0 0-3.5-4.77"/></svg>
-      </button>
-      <button id="chat-btn" class="icon-btn" title="Chat" aria-label="Chat" data-i18n-title="chat.title" data-i18n-aria="chat.title">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        <span id="chat-badge" hidden aria-hidden="true"></span>
-      </button>
-    </div>
-
-    <!-- popovers nativos (atributo popover + popovertarget no botão): o
-         navegador cuida de abrir/fechar, Escape, clique-fora, e de jogar o
-         elemento na top layer — nada de z-index nem de fechar um quando o
-         outro abre na mão. A posição vem do CSS Anchor Positioning; onde
-         ele não existe ainda, o @supports em style.css cai pra uma folha
-         centralizada no topo (ver .popover-card). -->
-    <div id="quality-picker" class="popover-card" popover>
-      <p class="popover-title" data-i18n="quality.title">Qualidade da transmissão</p>
-      <button data-quality="high" data-i18n="quality.high">Alta (60fps)</button>
-      <button data-quality="standard" data-i18n="quality.standard">Padrão (30fps)</button>
-      <p class="popover-note" data-i18n="quality.note">Vale na hora, inclusive no meio de uma transmissão.</p>
-      <!-- leitura ao vivo do getStats(): só atualiza enquanto o popover está
-           aberto (ver o listener de 'toggle' em popovers.js). -->
-      <p class="popover-stats" id="quality-stats" aria-live="polite"></p>
-    </div>
-
-    <div id="theme-picker" class="popover-card" popover>
-      <p class="popover-title" data-i18n="theme.title">Tema</p>
-      <button data-theme-option="purple">
-        <span class="theme-swatch theme-swatch-graphite" aria-hidden="true"></span>
-        <span data-i18n="theme.purple">Grafite</span>
-      </button>
-      <button data-theme-option="white">
-        <span class="theme-swatch theme-swatch-white" aria-hidden="true"></span>
-        <span data-i18n="theme.white">Claro</span>
-      </button>
-      <button data-theme-option="black">
-        <span class="theme-swatch theme-swatch-black" aria-hidden="true"></span>
-        <span data-i18n="theme.black">Preto</span>
-      </button>
-    </div>
+    <span class="room__spacer"></span>
+    <span class="gl-live num" aria-label="Duração da chamada" data-i18n-aria="aria.callTimer"><span class="no-mobile" data-i18n="tile.live">AO VIVO</span><span class="no-mobile">&nbsp;·&nbsp;</span><span id="call-timer">0:00</span><span class="gl-live__ata no-mobile">&nbsp;· <span data-en="TRANSCRIPT">TRANSCRIÇÃO</span></span></span>
+    <span class="room__conn only-desk" id="conn" aria-live="polite"></span>
+    <button type="button" class="gl-btn gl-btn--ghost no-mobile" id="people-btn" aria-pressed="false"><i data-icon="users"></i><span data-en="People">Pessoas</span> <span class="num js-count">0</span></button>
+    <button type="button" class="gl-btn gl-btn--ghost no-mobile" id="chat-btn" aria-pressed="false"><i data-icon="message-square"></i>Chat<span class="gl-badge js-unread" hidden>0</span></button>
+    <button type="button" class="gl-btn gl-btn--secondary room__invite no-mobile js-copy" aria-label="Convidar: copiar o link da sala" data-en-aria="Invite: copy the room link"><i data-icon="link"></i><span class="only-desk" data-en="Invite">Convidar</span></button>
+    <button type="button" class="gl-btn gl-btn--danger room__leave-top only-mobile js-leave" data-i18n="action.leave">Sair</button>
   </header>
 
-  <aside id="participants-panel" class="bento-panel">
-    <div class="panel-header">
-      <h2>
-        <span data-i18n="panel.title">Participantes</span>
-        <span id="participants-count">0</span>
-      </h2>
-      <button id="participants-close" class="panel-close" aria-label="Fechar participantes" data-i18n-aria="aria.closeParticipants">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>
-      </button>
-    </div>
-    <ul id="participants-list"></ul>
-  </aside>
+  <nav class="room__chips" aria-label="Painéis" data-en-aria="Panels">
+    <button type="button" class="chip" data-sheet="people"><i data-icon="users"></i><span data-en="People">Pessoas</span> <span class="num js-count">0</span></button>
+    <button type="button" class="chip" data-sheet="chat"><i data-icon="message-square"></i>Chat <span class="gl-badge js-unread" hidden>0</span></button>
+    <button type="button" class="chip" data-sheet="ata"><i data-icon="file-text"></i><span data-i18n="transcript.tab">Transcrição</span></button>
+  </nav>
 
-  <main id="stage">
-    <div id="stage-empty">
-      <div class="stage-bubbles" id="stage-bubbles">
-        <div class="bubble iris"></div>
-        <div class="bubble cyan"></div>
-        <div class="bubble-glow"></div>
+  <div class="room__body">
+    <aside class="panel panel--people" id="people-panel" aria-label="Pessoas" data-en-aria="People">
+      <span class="sheet-grip" aria-hidden="true"></span>
+      <div class="panel__inner">
+        <div class="panel__head">
+          <h2 class="gl-h2"><span data-en="People">Pessoas</span> <span class="gl-muted num js-count">0</span></h2>
+          <button type="button" class="gl-btn gl-btn--ghost gl-btn--icon panel__close" data-close="people" aria-label="Fechar" data-en-aria="Close"><i data-icon="x"></i></button>
+        </div>
+        <div class="panel__scroll gl-scroll">
+          <section class="panel__section">
+            <h3 class="gl-overline gl-overline--accent" data-en="Asked to speak · in order">Pediram a fala · por ordem</h3>
+            <div class="queue" id="queue"></div>
+          </section>
+          <section class="panel__section">
+            <h3 class="gl-overline" data-en="In the room">Na sala</h3>
+            <div class="people" id="people-list"></div>
+          </section>
+        </div>
       </div>
-      <div class="stage-actions">
-        <button id="stage-screen-btn" class="btn-primary">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-          <span data-i18n="action.shareScreen">Compartilhar tela</span>
-        </button>
-        <button id="stage-cam-btn" class="btn-secondary">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 8l4.5-2.5a1 1 0 0 1 1.5.9v11.2a1 1 0 0 1-1.5.9L15 16"/><rect x="2" y="6" width="13" height="12" rx="2"/></svg>
-          <span data-i18n="action.enableCam">Ativar câmera</span>
-        </button>
+    </aside>
+
+    <main class="stage" id="stage">
+      <!-- quadros de câmera e de tela; posição e tamanho vêm de layout.js -->
+      <div class="tiles" id="tiles"><div class="strip-handle" id="strip-handle" title="Arraste pra mudar o tamanho das miniaturas. Dois cliques: volta ao normal." data-en-title="Drag to resize the thumbnails. Double-click: back to normal." hidden></div></div>
+      <div class="empty" id="empty" hidden>
+        <div class="empty__card">
+          <!-- as duas bolhas do GoLive: se juntam quando alguém chega -->
+          <div class="stage-bubbles" aria-hidden="true">
+            <div class="bubble iris"></div>
+            <div class="bubble cyan"></div>
+          </div>
+          <h2 class="gl-h1 empty__title" id="empty-title">Só você por aqui</h2>
+          <p id="empty-text">Mande o link pra galera entrar. Quando alguém chegar, aparece aqui.</p>
+          <div class="empty__actions">
+            <button type="button" class="gl-btn gl-btn--primary js-copy"><i data-icon="link"></i><span data-en="Copy the room link">Copiar o link da sala</span></button>
+            <button type="button" class="gl-btn gl-btn--secondary" id="empty-self" hidden><i data-icon="eye"></i><span data-en="Show my tile">Mostrar meu quadro</span></button>
+            <button type="button" class="gl-btn gl-btn--secondary" id="empty-cam"><i data-icon="video"></i><span data-i18n="action.enableCam">Ativar câmera</span></button>
+            <button type="button" class="gl-btn gl-btn--secondary no-mobile" id="empty-screen"><i data-icon="monitor-up"></i><span data-i18n="action.shareScreen">Compartilhar tela</span></button>
+          </div>
+        </div>
       </div>
-    </div>
-    <!-- blocos de câmera e de tela; posição e tamanho vêm de layout.js -->
-    <div id="tiles"><div id="strip-handle" class="strip-handle" hidden></div></div>
-    <div id="reactions-layer"></div>
-    <div id="stage-toolbar" class="stage-toolbar" hidden>
-      <button id="novideo-btn" class="stage-icon-btn" title="Mostrar/ocultar quem está sem vídeo" aria-label="Mostrar/ocultar quem está sem vídeo" data-i18n-title="stage.noVideo" data-i18n-aria="stage.noVideo">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/><line class="off-slash" x1="3" y1="3" x2="21" y2="21"/></svg>
-      </button>
-      <button id="strip-btn" class="stage-icon-btn" title="Ocultar/mostrar membros (H)" aria-label="Ocultar/mostrar membros" data-i18n-title="stage.strip" data-i18n-aria="stage.stripAria" hidden>
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-      </button>
-      <button id="layout-btn" class="stage-icon-btn" title="Grade / foco (G)" aria-label="Alternar grade e foco" data-i18n-title="stage.layout" data-i18n-aria="stage.layoutAria" hidden>
-        <svg class="icon icon-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
-        <svg class="icon icon-focus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="12" rx="2"/><rect x="3" y="18" width="5" height="3" rx="1"/><rect x="9.5" y="18" width="5" height="3" rx="1"/><rect x="16" y="18" width="5" height="3" rx="1"/></svg>
-      </button>
-      <button id="follow-btn" class="stage-icon-btn" title="Seguir quem fala" aria-label="Seguir quem fala" data-i18n-title="stage.follow" data-i18n-aria="stage.follow">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
-      </button>
-      <button id="popout-btn" class="stage-icon-btn" title="Abrir em janela (P)" aria-label="Abrir em janela" data-i18n-title="stage.popout" data-i18n-aria="stage.popoutAria">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7"/><line x1="21" y1="3" x2="11" y2="13"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg>
-      </button>
-      <button id="fullscreen-btn" class="stage-icon-btn" title="Tela cheia" aria-label="Tela cheia" data-i18n-title="action.fullscreen" data-i18n-aria="action.fullscreen">
-        <svg class="icon icon-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
-        <svg class="icon icon-compress" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>
-      </button>
-    </div>
-  </main>
-
-  <!-- no lugar do palco enquanto ele está na janela separada (popout.js) -->
-  <div id="stage-placeholder" class="stage-placeholder">
-    <p data-i18n="stage.poppedOut">O palco está numa janela separada.</p>
-    <button id="stage-dock-btn" class="btn-secondary" data-i18n="stage.dock">Trazer de volta</button>
-  </div>
-
-  <!-- data-view: "chat" ou "transcript" — o CSS mostra uma lista ou a outra -->
-  <aside id="chat-panel" class="bento-panel" data-view="chat">
-    <div class="panel-header">
-      <h2 class="panel-tabs">
-        <button type="button" class="panel-tab" data-view="chat" aria-pressed="true" data-i18n="chat.title">Chat</button>
-        <button type="button" class="panel-tab" data-view="transcript" aria-pressed="false" data-i18n="transcript.tab">Transcrição</button>
-      </h2>
-      <!-- transcrição da chamada (ver transcript.js): liga pra sala toda e baixa o .txt -->
-      <div class="panel-actions">
-      <button id="transcript-btn" class="panel-close panel-action" aria-pressed="false" title="Transcrever chamada" aria-label="Transcrever chamada" data-i18n-title="transcript.toggle" data-i18n-aria="transcript.toggle">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 11h4"/><path d="M13 11h4"/><path d="M7 15h10"/></svg>
-      </button>
-      <button id="transcript-download-btn" class="panel-close panel-action" disabled title="Baixar transcrição (.txt)" aria-label="Baixar transcrição" data-i18n-title="transcript.download" data-i18n-aria="transcript.download">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg>
-      </button>
-      <button id="chat-close" class="panel-close" aria-label="Fechar chat" data-i18n-aria="chat.close">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>
-      </button>
+      <!-- reações (pílulas no canto) e o sinal do apontador -->
+      <div class="reactions-layer" id="reactions-layer">
+        <div class="reactions" id="reactions" aria-live="polite"></div>
       </div>
-    </div>
-    <ul id="chat-messages" aria-live="polite"></ul>
-    <ol id="transcript-lines"></ol>
-    <form id="chat-form">
-      <input id="chat-input" type="text" maxlength="500" data-i18n-placeholder="chat.placeholder" placeholder="Digite uma mensagem" autocomplete="off" />
-      <button id="chat-send" type="submit" aria-label="Enviar" data-i18n-aria="chat.send">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-      </button>
-    </form>
-  </aside>
+      <!-- barrinha da tela cheia e da janela separada -->
+      <div class="fullbar" id="fullbar" role="toolbar" aria-label="Controles" data-en-aria="Controls">
+        <button type="button" class="gl-ctl" data-proxy="mic"></button>
+        <button type="button" class="gl-ctl" data-proxy="hand"></button>
+        <button type="button" class="gl-ctl" data-proxy="thumb" aria-label="Mandar um joinha" data-en-aria="Send a thumbs-up"><i data-icon="thumbs-up"></i><span class="gl-ctl__label" data-en="Like">Joinha</span></button>
+        <button type="button" class="gl-ctl fullbar__exit" id="exit-full" aria-label="Sair da tela cheia" data-en-aria="Exit fullscreen"><i data-icon="shrink"></i><span class="gl-ctl__label no-mobile" data-en="Exit fullscreen">Sair da tela cheia</span><span class="gl-ctl__label only-mobile" data-i18n="action.leave">Sair</span></button>
+        <button type="button" class="gl-ctl fullbar__dock" id="stage-dock-btn" aria-label="Trazer de volta pra página" data-en-aria="Bring it back to the page"><i data-icon="panel-bottom"></i><span class="gl-ctl__label" data-i18n="stage.dock">Trazer de volta</span></button>
+      </div>
+    </main>
 
-  <div id="control-bar">
-    <button id="mic-btn" class="off" title="Mic" aria-label="Ligar/desligar microfone" data-i18n-title="mic.title" data-i18n-aria="mic.aria">
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/><line class="off-slash" x1="3" y1="3" x2="21" y2="21"/></svg>
-    </button>
-    <!-- setinha do mic: escolher microfone, câmera e saída de som -->
-    <button id="devices-btn" class="caret-btn" popovertarget="devices-picker" title="Microfone, câmera e saída de som" aria-label="Microfone, câmera e saída de som" data-i18n-title="devices.button" data-i18n-aria="devices.button">
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
-    </button>
-    <button id="cam-btn" class="off" title="Câmera" aria-label="Ligar/desligar câmera" data-i18n-title="cam.title" data-i18n-aria="cam.aria">
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 8l4.5-2.5a1 1 0 0 1 1.5.9v11.2a1 1 0 0 1-1.5.9L15 16"/><rect x="2" y="6" width="13" height="12" rx="2"/><line class="off-slash" x1="1" y1="2" x2="23" y2="22"/></svg>
-    </button>
-    <span class="control-divider" aria-hidden="true"></span>
-    <button id="screen-btn" title="Compartilhar tela" aria-label="Compartilhar tela" data-i18n-title="action.shareScreen" data-i18n-aria="action.shareScreen">
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-    </button>
-    <button id="cinema-btn" title="Modo cinema (C)" aria-label="Modo cinema" data-i18n-title="cinema.title" data-i18n-aria="cinema.aria">
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8l4-5h3l-3 5"/><path d="M9 8l4-5h3l-3 5"/><path d="M16 8l4-5h2v5"/><rect x="2" y="8" width="20" height="11" rx="2"/></svg>
-    </button>
-    <button id="hand-btn" title="Levantar a mão" aria-label="Levantar a mão" aria-pressed="false" data-i18n-title="hand.raise" data-i18n-aria="hand.raise">
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
-    </button>
-    <span class="control-divider" aria-hidden="true"></span>
-    <button id="leave-btn" class="btn-pill" aria-label="Sair" data-i18n-aria="action.leave">
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 17.72V20a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h2.28a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11z"/><line x1="22" y1="2" x2="2" y2="22"/></svg>
-      <span data-i18n="action.leave">Sair</span>
-    </button>
+    <!-- no lugar do palco enquanto ele está na janela separada (popout.js) -->
+    <div class="stage-placeholder" id="stage-placeholder">
+      <p data-i18n="stage.poppedOut">O palco está numa janela separada.</p>
+      <button type="button" class="gl-btn gl-btn--secondary" id="placeholder-dock-btn"><i data-icon="panel-bottom"></i><span data-i18n="stage.dock">Trazer de volta</span></button>
+    </div>
+
+    <aside class="panel panel--chat" id="chat-panel" aria-label="Chat e transcrição" data-en-aria="Chat and transcript">
+      <span class="sheet-grip" aria-hidden="true"></span>
+      <div class="panel__inner">
+        <div class="gl-tabs panel__tabs" role="tablist">
+          <button type="button" class="gl-tab" role="tab" id="tab-chat" aria-selected="true" aria-controls="pane-chat">Chat <span class="gl-badge js-unread-tab" hidden>0</span></button>
+          <button type="button" class="gl-tab" role="tab" id="tab-ata" aria-selected="false" aria-controls="pane-ata" data-i18n="transcript.tab">Transcrição</button>
+          <span class="panel__tabs-space"></span>
+          <button type="button" class="gl-btn gl-btn--ghost gl-btn--icon panel__close" data-close="chat" aria-label="Fechar" data-en-aria="Close"><i data-icon="x"></i></button>
+        </div>
+        <div id="pane-chat" role="tabpanel" aria-labelledby="tab-chat" class="feed">
+          <div class="feed">
+            <div class="chat gl-scroll" id="chat-list" aria-live="polite"></div>
+            <button type="button" class="jump" id="chat-jump" hidden><i data-icon="arrow-down"></i><span data-en="New messages">Novas mensagens</span></button>
+          </div>
+          <div class="figs" id="figs" role="dialog" aria-label="Figurinhas" data-en-aria="Stickers" hidden></div>
+          <form class="composer" id="chat-form">
+            <button type="button" class="gl-btn gl-btn--ghost gl-btn--icon composer__fig" id="fig-btn" aria-label="Figurinhas" data-en-aria="Stickers" aria-expanded="false" aria-controls="figs"><i data-icon="sticker"></i></button>
+            <label class="sr-only" for="chat-input" data-en="Message">Mensagem</label>
+            <input class="gl-input" id="chat-input" placeholder="Digite uma mensagem" data-i18n-placeholder="chat.placeholder" autocomplete="off" maxlength="500">
+            <button type="submit" class="gl-btn gl-btn--primary gl-btn--icon" aria-label="Enviar" data-i18n-aria="chat.send"><i data-icon="send-horizontal"></i></button>
+          </form>
+        </div>
+        <div id="pane-ata" role="tabpanel" aria-labelledby="tab-ata" class="feed" hidden>
+          <div class="ata__status">
+            <p id="ata-label"></p>
+            <button type="button" class="switch" role="switch" aria-checked="false" id="ata-switch" aria-label="Transcrição da chamada (liga pra todo mundo)" data-en-aria="Call transcript (on for everyone)"></button>
+          </div>
+          <div class="feed">
+            <div class="ata gl-scroll" id="ata-list">
+              <p class="ata__older" id="ata-older" hidden data-en="Older lines left this list so the page stays light. They're all in the file: use “Download the full transcript”.">As falas mais antigas saíram daqui pra tela não pesar. Estão todas no arquivo: use “Baixar a transcrição completa”.</p>
+            </div>
+            <button type="button" class="jump" id="ata-jump" hidden><i data-icon="arrow-down"></i><span data-en="Back to the end">Voltar pro fim</span></button>
+          </div>
+          <div class="ata__foot"><button type="button" class="gl-btn gl-btn--secondary" id="ata-download" disabled><i data-icon="download"></i><span data-en="Download the full transcript (.txt)">Baixar a transcrição completa (.txt)</span></button></div>
+        </div>
+      </div>
+    </aside>
   </div>
 
-  <!-- menu de botão direito numa pessoa (estilo Discord) — ver user-menu.js.
-       Popover nativo: a posição vem do ponto do clique, via JS. -->
-  <div id="user-menu" class="popover-card user-menu" popover>
-    <p class="popover-title" id="user-menu-name"></p>
-    <div id="user-menu-audio">
-    <label class="menu-slider">
-      <span data-i18n="menu.voice">Volume do usuário</span>
-      <span class="menu-value" id="user-menu-voice-value">100%</span>
-      <input type="range" id="user-menu-voice" min="0" max="100" step="1" />
-    </label>
-    <label class="menu-slider" id="user-menu-stream-row" hidden>
-      <span data-i18n="menu.stream">Volume da transmissão</span>
-      <span class="menu-value" id="user-menu-stream-value">100%</span>
-      <input type="range" id="user-menu-stream" min="0" max="100" step="1" />
-    </label>
-    <button id="user-menu-mute" type="button" data-i18n="menu.mute">Silenciar</button>
+  <footer class="room__bar">
+    <div class="bar__left only-desk">
+      <span class="bar__room"><span data-en="Room">Sala</span> <b class="js-room-name"></b></span>
+      <button type="button" class="gl-btn gl-btn--ghost gl-btn--icon js-copy" aria-label="Copiar link da sala" data-en-aria="Copy room link"><i data-icon="copy"></i></button>
     </div>
-    <!-- ações do palco; o texto de cada uma é preenchido por user-menu.js -->
-    <div class="menu-actions" id="user-menu-actions">
-      <button type="button" data-action="focus"></button>
-      <button type="button" data-action="float"></button>
-      <button type="button" data-action="popout"></button>
-      <button type="button" data-action="fullscreen"></button>
-      <button type="button" data-action="hide-video"></button>
-      <button type="button" data-action="mirror"></button>
-      <button type="button" data-action="hide-self"></button>
+    <div class="bar__center">
+      <button type="button" class="gl-ctl" id="mic-btn"></button>
+      <button type="button" class="gl-ctl" id="cam-btn"></button>
+      <button type="button" class="gl-ctl no-mobile" id="screen-btn"></button>
+      <span class="bar__sep no-mobile" aria-hidden="true"></span>
+      <button type="button" class="gl-ctl" id="hand-btn" aria-pressed="false"></button>
+      <div class="anchor">
+        <button type="button" class="gl-ctl" id="thumb-btn" aria-expanded="false" aria-controls="tray" aria-label="Mandar um joinha (segure pra outras reações)" data-en-aria="Send a thumbs-up (hold for more reactions)"><i data-icon="thumbs-up"></i><span class="gl-ctl__label" data-en="Like">Joinha</span></button>
+        <div class="pop pop--tray" id="tray" hidden>
+          <div class="tray" role="group" aria-label="Reações" data-en-aria="Reactions">
+            <button type="button" data-emoji="👍" aria-label="Joinha" data-en-aria="Thumbs up">👍</button>
+            <button type="button" data-emoji="👏" aria-label="Palmas" data-en-aria="Clap">👏</button>
+            <button type="button" data-emoji="❤️" aria-label="Coração" data-en-aria="Heart">❤️</button>
+            <button type="button" data-emoji="😂" aria-label="Risada" data-en-aria="Laugh">😂</button>
+            <button type="button" data-emoji="😱" aria-label="Susto" data-en-aria="Gasp">😱</button>
+          </div>
+        </div>
+      </div>
+      <div class="anchor">
+        <button type="button" class="gl-ctl" id="more-btn" aria-expanded="false" aria-controls="menu"><i data-icon="ellipsis"></i><span class="gl-ctl__label" data-en="More">Mais</span></button>
+        <div class="pop pop--menu gl-menu gl-scroll" id="menu" role="menu" hidden></div>
+      </div>
+      <button type="button" class="gl-ctl gl-ctl--leave only-tablet js-leave"><i data-icon="log-out"></i><span class="gl-ctl__label" data-i18n="action.leave">Sair</span></button>
     </div>
-  </div>
-
-  <!-- dispositivos (ver devices.js): as listas são preenchidas ao abrir -->
-  <div id="devices-picker" class="popover-card devices-picker" popover>
-    <p class="popover-title" data-i18n="devices.title">Áudio e vídeo</p>
-    <label class="device-field">
-      <span data-i18n="devices.mic">Microfone</span>
-      <select id="device-audioinput" data-kind="audioinput"></select>
-    </label>
-    <label class="device-field">
-      <span data-i18n="devices.cam">Câmera</span>
-      <select id="device-videoinput" data-kind="videoinput"></select>
-    </label>
-    <label class="device-field" id="device-output-field">
-      <span data-i18n="devices.speaker">Saída de som</span>
-      <select id="device-audiooutput" data-kind="audiooutput"></select>
-    </label>
-    <p class="popover-note" id="devices-note" hidden data-i18n="devices.noLabels">Ligue o microfone ou a câmera uma vez pra ver o nome dos aparelhos.</p>
-  </div>
-
+    <div class="bar__right only-desk">
+      <button type="button" class="gl-btn gl-btn--danger js-leave"><i data-icon="log-out"></i><span data-en="Leave room">Sair da sala</span></button>
+    </div>
+  </footer>
 </div>
+
+<!-- menu da pessoa (⋯, botão direito, segurar o dedo) — ver user-menu.js.
+     Popover nativo: fica por cima de tudo, até da tela cheia. -->
+<div class="gl-menu pmenu gl-scroll" id="pmenu" role="menu" popover></div>
+<div class="gl-menu pmenu light" id="light-panel" role="dialog" aria-label="Luz da câmera" data-en-aria="Camera light" popover></div>
+<div class="scrim" id="scrim" hidden></div>
+
+<!-- Mais → Aparelhos (ver devices.js): as listas são preenchidas ao abrir -->
+<dialog class="gl-dialog" id="dlg-devices" aria-labelledby="dlg-devices-t">
+  <div class="dlg__head"><h2 class="gl-h2" id="dlg-devices-t" data-en="Devices">Aparelhos</h2><button type="button" class="gl-btn gl-btn--ghost gl-btn--icon" data-dlg-close aria-label="Fechar" data-en-aria="Close"><i data-icon="x"></i></button></div>
+  <div class="dlg__body">
+    <div class="gl-field"><label class="gl-label" for="device-audioinput" data-i18n="devices.mic">Microfone</label><select id="device-audioinput" data-kind="audioinput"></select></div>
+    <div class="gl-field"><label class="gl-label" for="device-videoinput" data-i18n="devices.cam">Câmera</label><select id="device-videoinput" data-kind="videoinput"></select></div>
+    <div class="gl-field" id="device-output-field"><label class="gl-label" for="device-audiooutput" data-i18n="devices.speaker">Saída de som</label><select id="device-audiooutput" data-kind="audiooutput"></select></div>
+    <p class="gl-hint" id="devices-note" hidden data-i18n="devices.noLabels">Ligue o microfone ou a câmera uma vez pra ver o nome dos aparelhos.</p>
+    <p class="gl-hint" data-en="On phones, the device itself picks where the sound comes out.">No celular e no iPhone, quem escolhe onde sai o som é o próprio aparelho.</p>
+    <button type="button" class="gl-btn gl-btn--primary" data-dlg-close data-en="Done">Pronto</button>
+  </div>
+</dialog>
+
+<!-- Mais → Qualidade da tela (ver quality.js e network-stats.js) -->
+<dialog class="gl-dialog" id="dlg-quality" aria-labelledby="dlg-quality-t">
+  <div class="dlg__head"><h2 class="gl-h2" id="dlg-quality-t" data-en="Screen quality">Qualidade da tela</h2><button type="button" class="gl-btn gl-btn--ghost gl-btn--icon" data-dlg-close aria-label="Fechar" data-en-aria="Close"><i data-icon="x"></i></button></div>
+  <div class="dlg__body">
+    <label class="opt"><input type="radio" name="quality" value="standard"><span><b data-en="Standard">Padrão</b><small data-en="30 frames per second. Light, works on any connection">30 quadros por segundo. Leve, funciona em qualquer internet</small></span></label>
+    <label class="opt"><input type="radio" name="quality" value="high"><span><b data-en="High">Alta</b><small data-en="60 frames per second. Sharper, needs a good connection">60 quadros por segundo. Mais nítido, pede internet boa</small></span></label>
+    <p class="gl-hint" data-en="Applies right away, even mid-stream. If your connection can't keep up with high, it drops to standard on its own and lets you know.">Vale na hora, inclusive no meio de uma transmissão. Se a conexão não aguentar a alta, cai pra padrão sozinha e avisa.</p>
+    <div class="stats" id="quality-stats" aria-live="polite"></div>
+    <button type="button" class="gl-btn gl-btn--primary" data-dlg-close data-en="Done">Pronto</button>
+  </div>
+</dialog>
+
+<!-- Mais → Tema (ver theme.js): troca na hora, ao escolher -->
+<dialog class="gl-dialog" id="dlg-theme" aria-labelledby="dlg-theme-t">
+  <div class="dlg__head"><h2 class="gl-h2" id="dlg-theme-t" data-i18n="theme.title">Tema</h2><button type="button" class="gl-btn gl-btn--ghost gl-btn--icon" data-dlg-close aria-label="Fechar" data-en-aria="Close"><i data-icon="x"></i></button></div>
+  <div class="dlg__body">
+    <label class="opt"><input type="radio" name="theme" value="purple"><span class="theme-swatch theme-swatch--graphite" aria-hidden="true"></span><span><b data-i18n="theme.purple">Grafite</b><small data-en="Dark, the GoLive default">Escuro, o padrão do GoLive</small></span></label>
+    <label class="opt"><input type="radio" name="theme" value="white"><span class="theme-swatch theme-swatch--white" aria-hidden="true"></span><span><b data-i18n="theme.white">Claro</b><small data-en="For bright rooms and daytime">Pra ambiente claro e de dia</small></span></label>
+    <label class="opt"><input type="radio" name="theme" value="black"><span class="theme-swatch theme-swatch--black" aria-hidden="true"></span><span><b data-i18n="theme.black">Preto</b><small data-en="Pure black: great for watching in the dark">Preto puro: bom pra assistir no escuro</small></span></label>
+    <button type="button" class="gl-btn gl-btn--primary" data-dlg-close data-en="Done">Pronto</button>
+  </div>
+</dialog>
+
+<!-- Mais → Atalhos do teclado (ou a tecla ?) -->
+<dialog class="gl-dialog" id="dlg-keys" aria-labelledby="dlg-keys-t">
+  <div class="dlg__head"><h2 class="gl-h2" id="dlg-keys-t" data-en="Keyboard shortcuts">Atalhos do teclado</h2><button type="button" class="gl-btn gl-btn--ghost gl-btn--icon" data-dlg-close aria-label="Fechar" data-en-aria="Close"><i data-icon="x"></i></button></div>
+  <div class="dlg__body">
+    <div class="keys">
+      <div><span data-en="Turn the mic on and off">Ligar e desligar o microfone</span><span class="gl-kbd">M</span></div>
+      <div><span data-en="Fullscreen">Tela cheia</span><span class="gl-kbd">F</span></div>
+      <div><span data-en="Cinema mode">Modo cinema</span><span class="gl-kbd">C</span></div>
+      <div><span data-en="Grid or spotlight">Grade ou destaque</span><span class="gl-kbd">G</span></div>
+      <div><span data-en="Hide the thumbnails">Esconder as miniaturas</span><span class="gl-kbd">H</span></div>
+      <div><span data-en="Pop out">Abrir em janela</span><span class="gl-kbd">P</span></div>
+      <div><span data-en="Enlarge the 1st, 2nd… person">Ampliar a 1ª, 2ª… pessoa</span><span class="gl-kbd">1–9</span></div>
+      <div><span data-en="Close whatever is open">Fechar o que estiver aberto</span><span class="gl-kbd">Esc</span></div>
+      <div><span data-en="This list">Esta lista</span><span class="gl-kbd">?</span></div>
+    </div>
+    <p class="gl-hint" data-en="Shortcuts don't work while you're typing in the chat.">Os atalhos não funcionam enquanto você digita no chat.</p>
+    <button type="button" class="gl-btn gl-btn--primary" data-dlg-close data-en="Done">Pronto</button>
+  </div>
+</dialog>
 
 <script type="module" src="/js/app.js"></script>
 </body>
