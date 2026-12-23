@@ -73,16 +73,19 @@ html:has(body.in-room), body.in-room { height: 100%; overflow: hidden; overscrol
    a folha branca com o formulário subindo por cima dela. */
 @media (max-width: 899px) {
   .entry { display: flex; flex-direction: column; min-height: calc(100vh / var(--zoom)); min-height: calc(100dvh / var(--zoom)); background: var(--pc-white); }
-  .entry__brand { position: relative; overflow: hidden; min-height: 48vh; min-height: 48dvh; display: flex; flex-direction: column; justify-content: space-between; gap: var(--s-10); padding: calc(var(--s-6) + var(--safe-t)) var(--s-5) 56px; background: #9C3034 url(/pcbr-nacional/img/marcha.webp) 62% 50% / cover; color: var(--pc-white); }
-  .entry__brand::before { content: ""; position: absolute; inset: 0; background: rgba(178, 54, 58, .58); }
+  .entry__brand { position: relative; overflow: hidden; min-height: 48vh; min-height: 48dvh; display: flex; flex-direction: column; justify-content: space-between; gap: var(--s-10); padding: calc(var(--s-6) + var(--safe-t)) var(--s-5) 56px; background: #9A3234 url(/pcbr-nacional/img/marcha.webp) no-repeat; color: var(--pc-white); }
+  /* a foto é enquadrada pela bandeira do PCBR e a menina que a segura: elas
+     ficam entre as logos, o título e o Lênin (150% da largura da tela) */
+  .entry__brand { background-size: calc(150vw / var(--zoom)) auto; background-position: left calc(-68vw / var(--zoom)) bottom calc(200px - 54.4vw / var(--zoom)); }
+  .entry__brand::before { content: ""; position: absolute; inset: 0; background: rgba(178, 54, 58, .34); }
   .entry__brand > * { position: relative; }
   .entry__brand > .entry__fig { position: absolute; right: 2%; bottom: 0; height: 86%; }
   .entry__fig img { height: 100%; width: auto; filter: grayscale(1) contrast(1.2); mix-blend-mode: multiply; }
   .entry__logos { display: flex; align-items: center; gap: var(--s-3); }
   .entry__logos img { height: 44px; width: auto; }
   .entry__name, .entry__points { display: none; }
-  .entry__mark { margin: auto 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); }
-  .entry__over { font-size: var(--fs-overline); font-weight: var(--fw-medium); letter-spacing: var(--tr-overline); text-transform: uppercase; opacity: .85; }
+  .entry__mark { margin: auto 0 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); }
+  .entry__over { display: none; } /* ficaria em cima da bandeira */
   .entry__line { display: flex; flex-direction: column; gap: var(--s-2); }
   .entry__big { font-size: clamp(4rem, 22vw, 6rem); font-weight: var(--fw-bold); line-height: .86; letter-spacing: -.02em; }
   .entry__sub { font-size: 1.125rem; font-weight: var(--fw-regular); line-height: 1.25; max-width: 22ch; }
@@ -113,6 +116,23 @@ html:has(body.in-room), body.in-room { height: 100%; overflow: hidden; overscrol
 
 @keyframes folha-sobe { from { transform: translateY(48px); opacity: 0; } }
 @keyframes rise { from { transform: translateY(12px); opacity: 0; } }
+
+/* ===== Abertura (js/abertura.js) ===== */
+/* zoom desfeito: assim 1px do JS é 1px da tela, na conta do voo da logo */
+.abertura { position: fixed; inset: 0; z-index: 90; zoom: calc(1 / var(--zoom)); display: grid; place-items: center; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+.abertura__fundo { position: absolute; inset: 0; overflow: hidden; background: var(--pc-red-600); }
+.abertura__fundo svg { position: absolute; left: 50%; top: 50%; height: 96%; translate: -50% -50%; fill: var(--pc-red-700); opacity: .55; }
+.abertura__logo { position: relative; width: min(62%, 280px); height: auto; overflow: visible; fill: var(--pc-white); transform-origin: 0 0; }
+.abertura__logo g, .abertura__logo path { transform-box: view-box; }
+#ab-foice { transform-origin: 1450px 1250px; }
+#ab-martelo { transform-origin: 2470px 2340px; }
+/* a entrada espera parada no primeiro quadro e entra junto com o voo da logo */
+.com-abertura .entry { background: #9A3234; } /* atrás da folha: branco dava um rosa lavado na passagem */
+.com-abertura .entry__logos { animation: none; }
+.com-abertura .entry__side { animation: abertura-folha 640ms 120ms var(--ease-folha) both; }
+.com-abertura .entry__mark { animation-delay: 260ms; }
+.abrindo .entry * { animation-play-state: paused !important; }
+@keyframes abertura-folha { from { transform: translateY(100%); } }
 
 /* ===== Saída ===== */
 .left { min-height: calc(100vh / var(--zoom)); min-height: calc(100dvh / var(--zoom)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-8); padding: var(--s-8) var(--s-6); text-align: center; }

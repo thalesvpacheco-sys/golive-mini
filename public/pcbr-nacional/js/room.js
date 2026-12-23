@@ -423,7 +423,8 @@ export function initRoom() {
   onNetworkSample((s) => { lastTier = s.tier; if (connKind === 'ok') renderConn(); });
 
   show('entrada');
-  (dom.nameInput.value ? dom.roomInput : dom.nameInput).focus();
+  // preventScroll: no celular o foco rolava a tela e escondia as logos
+  (dom.nameInput.value ? dom.roomInput : dom.nameInput).focus({ preventScroll: true });
 
   dom.joinForm.addEventListener('submit', (e) => { e.preventDefault(); joinRoom(); });
   dom.createRoomBtn.onclick = () => {

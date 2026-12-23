@@ -245,6 +245,16 @@ test('PCBR: a página só carrega coisa do próprio servidor', async () => {
   assert.deepEqual(files.filter((f) => !fs.existsSync(path.join(pub, f))), []);
 });
 
+test('PCBR: a abertura não atrasa nem trava a entrada', () => {
+  const dir = path.join(__dirname, '..', 'public', 'pcbr-nacional');
+  const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  // nasce escondida: se o script falhar, ninguém fica preso atrás dela
+  assert.match(html, /id="abertura"[^>]* hidden>/);
+  assert.match(html, /<script defer src="\/pcbr-nacional\/vendor\/livekit/);
+  const js = fs.readFileSync(path.join(dir, 'js', 'abertura.js'), 'utf8');
+  for (const [, id] of js.matchAll(/'(ab-[a-z]+)'/g)) assert.ok(html.includes(`id="${id}"`), id);
+});
+
 test('transcrição continua depois de um reinício e estado velho não religa a sala', async () => {
   const ma = { transcribing: false };
   const mb = { transcribing: false };
