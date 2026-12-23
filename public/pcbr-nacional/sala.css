@@ -122,10 +122,15 @@ html:has(body.in-room), body.in-room { height: 100%; overflow: hidden; overscrol
 .abertura { position: fixed; inset: 0; z-index: 90; zoom: calc(1 / var(--zoom)); display: grid; place-items: center; overflow: hidden; -webkit-tap-highlight-color: transparent; }
 .abertura__fundo { position: absolute; inset: 0; overflow: hidden; background: var(--pc-red-600); }
 .abertura__fundo svg { position: absolute; left: 50%; top: 50%; height: 96%; translate: -50% -50%; fill: var(--pc-red-700); opacity: .55; }
-.abertura__logo { position: relative; width: min(62%, 280px); height: auto; overflow: visible; fill: var(--pc-white); transform-origin: 0 0; }
-.abertura__logo g, .abertura__logo path { transform-box: view-box; }
-#ab-foice { transform-origin: 1450px 1250px; }
-#ab-martelo { transform-origin: 2470px 2340px; }
+/* cada peça é um svg empilhado do tamanho da logo: assim a placa de vídeo move
+   cada uma sozinha, sem redesenhar (dentro de um svg só, não moveria) */
+.abertura__logo { position: relative; width: min(62%, 280px); aspect-ratio: 2708 / 3592; fill: var(--pc-white); transform-origin: 0 0; will-change: transform; }
+.abertura__logo div, .abertura__logo svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.abertura__logo svg { overflow: visible; will-change: transform; }
+#ab-foice { transform-origin: 53.55% 34.8%; }
+#ab-martelo { transform-origin: 91.2% 65.15%; }
+#ab-letras { clip-path: inset(71.3% -15% .9% -15%); }
+.abrindo .abertura__fundo svg { will-change: transform; }
 /* a entrada espera parada no primeiro quadro e entra junto com o voo da logo */
 .com-abertura .entry { background: #9A3234; } /* atrás da folha: branco dava um rosa lavado na passagem */
 .com-abertura .entry__logos { animation: none; }

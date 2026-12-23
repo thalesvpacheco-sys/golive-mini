@@ -134,7 +134,7 @@ test('página do PCBR tem todos os elementos que os scripts dela usam', () => {
   const faltando = [...usados].filter((id) => !ids.has(id));
   assert.deepEqual(faltando, []);
   assert.ok(usados.size > 40, `só achou ${usados.size} ids nos scripts`);
-  assert.match(html, /src="\/pcbr-nacional\/js\/app\.js"/);
+  assert.match(html, /src="\/pcbr-nacional\/js\/abertura\.js"/); // é ele que liga o app.js
   assert.doesNotMatch(html, /src="\/js\//);
   const toca = fs.readFileSync(pub('index.html'), 'utf8');
   assert.doesNotMatch(toca, /pcbr-nacional/);
@@ -250,8 +250,16 @@ test('PCBR: a abertura não atrasa nem trava a entrada', () => {
   const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   // nasce escondida: se o script falhar, ninguém fica preso atrás dela
   assert.match(html, /id="abertura"[^>]* hidden>/);
-  assert.match(html, /<script defer src="\/pcbr-nacional\/vendor\/livekit/);
   const js = fs.readFileSync(path.join(dir, 'js', 'abertura.js'), 'utf8');
+  // o que ele liga existe e já vem baixando desde o começo da página
+  const liga = [...js.matchAll(/\['(\/[^']+\.js)'/g)].map((m) => m[1]);
+  assert.equal(liga.length, 3);
+  for (const src of liga) {
+    assert.ok(html.includes(`load" href="${src}"`) || html.includes(`as="script" href="${src}"`), src);
+    if (!src.startsWith('/socket.io')) assert.ok(fs.existsSync(path.join(dir, '..', src)), src);
+  }
+  const modulos = fs.readdirSync(path.join(dir, 'js')).filter((f) => f !== 'abertura.js');
+  assert.deepEqual(modulos.filter((f) => !html.includes(`modulepreload" href="/pcbr-nacional/js/${f}"`)), []);
   for (const [, id] of js.matchAll(/'(ab-[a-z]+)'/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
 
