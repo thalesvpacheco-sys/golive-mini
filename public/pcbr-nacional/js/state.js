@@ -107,6 +107,9 @@ export function bp() {
   return w < 600 ? 'mobile' : w < 1100 ? 'tablet' : 'desk';
 }
 
+// Celular ou tablet (dedo, sem mouse): aqui a gente economiza bateria.
+export const onPhone = matchMedia('(hover: none) and (pointer: coarse)').matches;
+
 // Zoom da página (no computador o CSS deixa tudo em 90%). O que o navegador
 // mede na tela (getBoundingClientRect, clientX) já vem reduzido, mas o px que
 // a gente escreve no estilo é reduzido de novo: divida por isto antes.

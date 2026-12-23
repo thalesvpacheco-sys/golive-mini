@@ -64,6 +64,7 @@ html:has(body.in-room), body.in-room { height: 100%; overflow: hidden; overscrol
   .entry__row > .pc-btn { flex: 0 0 auto; }
   /* "Já veio pelo link" e criar sala: uma linha discreta embaixo */
   .entry__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }
+  .entry__install { display: none; }
   .entry__foot #create-room-btn { min-height: 0; height: auto; padding: 0; border: 0; background: none; color: var(--c-action); font-size: var(--fs-sm); text-decoration: underline; text-underline-offset: 3px; }
   .entry__foot #create-room-btn:active { color: var(--c-action-hover); }
 }
@@ -100,6 +101,14 @@ html:has(body.in-room), body.in-room { height: 100%; overflow: hidden; overscrol
   #join-btn { order: 4; width: 100%; }
   .entry__or { order: 5; }
   #create-room-btn { order: 6; width: 100%; }
+  .entry__install { order: 7; width: 100%; margin-top: calc(var(--s-2) - var(--s-5)); color: var(--c-action); }
+  /* os campos chegam em cascata, depois da folha */
+  .entry__title, .entry__row > *, .entry__or, .entry__foot > .pc-btn { animation: rise 420ms var(--ease) backwards; }
+  .entry__title { animation-delay: 120ms; }
+  .entry__row > :nth-child(1) { animation-delay: 170ms; }
+  .entry__row > :nth-child(2) { animation-delay: 220ms; }
+  .entry__row > :nth-child(3) { animation-delay: 270ms; }
+  .entry__or, .entry__foot > .pc-btn { animation-delay: 320ms; }
 }
 
 @keyframes folha-sobe { from { transform: translateY(48px); opacity: 0; } }
@@ -445,7 +454,8 @@ body.in-room .toasts { top: calc(72px + var(--s-6)); }
 .keys span:first-child { flex: 1; }
 .keys .pc-kbd { min-width: 32px; }
 
-.scrim { position: fixed; inset: 0; background: rgba(20, 17, 17, .45); z-index: 35; animation: fade var(--dur-2); }
+.scrim { position: fixed; inset: 0; background: rgba(20, 17, 17, .45); z-index: 35; animation: fade var(--dur-2); transition: opacity var(--dur-2), display var(--dur-2) allow-discrete; }
+.scrim[hidden] { opacity: 0; pointer-events: none; }
 @keyframes fade { from { opacity: 0; } }
 
 /* ===== Toque: tudo responde na hora ===== */
@@ -471,6 +481,30 @@ body.in-room .toasts { top: calc(72px + var(--s-6)); }
 #join-btn:disabled svg.lucide { display: none; }
 #join-btn:disabled::after { content: ""; width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: gira .7s linear infinite; }
 @keyframes gira { to { transform: rotate(360deg); } }
+
+/* ===== Animações de app =====
+   Só transform e opacity (a placa de vídeo faz sozinha, sem refazer a página)
+   e todas tocam uma vez e param: nada fica rodando durante a reunião. */
+.msg.is-new { animation: msg-in 260ms var(--ease); transform-origin: 0 100%; }
+.msg--me.is-new { transform-origin: 100% 100%; }
+@keyframes msg-in { from { opacity: 0; transform: translateY(12px) scale(.96); } }
+.pc-toast.is-out { animation: aviso-sai 180ms ease-in forwards; }
+@keyframes aviso-sai { to { opacity: 0; transform: translateY(-12px); } }
+#pane-chat:not([hidden]) { animation: aba-esq 240ms var(--ease); }
+#pane-ata:not([hidden]) { animation: aba-dir 240ms var(--ease); }
+@keyframes aba-esq { from { opacity: 0; transform: translateX(-16px); } }
+@keyframes aba-dir { from { opacity: 0; transform: translateX(16px); } }
+.figs:not([hidden]) { animation: pop-in var(--dur-2) var(--ease); transform-origin: 0 100%; }
+.reaction__emoji { animation: emoji-pulo 620ms var(--ease) 80ms; }
+@keyframes emoji-pulo { 30% { transform: scale(1.45) rotate(-10deg); } 60% { transform: scale(.92) rotate(6deg); } }
+.tile.hand-raised .tile-hand { animation: pop-in var(--dur-2) var(--ease); transform-origin: 0 0; }
+.tile.hand-raised .tile-hand svg { animation: aceno 700ms ease-in-out 160ms; transform-origin: 50% 90%; }
+@keyframes aceno { 20%, 60% { transform: rotate(-18deg); } 40%, 80% { transform: rotate(16deg); } }
+.pc-badge:not([hidden]) { animation: selo 320ms var(--ease); }
+@keyframes selo { from { transform: scale(0); } 60% { transform: scale(1.2); } }
+.left:not([hidden]) .left__logos, .left:not([hidden]) .left__card > * { animation: rise 420ms var(--ease) backwards; }
+.left__card > :nth-child(2) { animation-delay: 60ms !important; }
+.left__card > :nth-child(n+3) { animation-delay: 120ms !important; }
 
 /* ===== Tablet (600–1099): painéis abrem por cima do palco, um de cada vez ===== */
 @media (max-width: 1099px) {
@@ -519,7 +553,7 @@ body.in-room .toasts { top: calc(72px + var(--s-6)); }
   .panel.is-dragging, .pop--menu.is-dragging, .pmenu.is-dragging { user-select: none; }
   .stage { padding: var(--s-2); }
   /* botões do quadro: redondos e translúcidos, sem brigar com o vídeo */
-  .tile__btn { width: 36px; height: 36px; border-radius: 50%; background: rgba(20, 17, 17, .42); color: var(--pc-white); box-shadow: none; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .tile__btn { width: 36px; height: 36px; border-radius: 50%; background: rgba(20, 17, 17, .55); color: var(--pc-white); box-shadow: none; } /* sem blur: borrar em cima de vídeo refaz a conta a cada quadro e esquenta */
   .tile__btn svg.lucide { width: 20px; height: 20px; }
   .tile__btn--light { right: calc(var(--s-2) + 42px); }
   .tile.is-small .tile__btn { width: 30px; height: 30px; }
@@ -537,6 +571,18 @@ body.in-room .toasts { top: calc(72px + var(--s-6)); }
   .room.is-full .fullbar { top: calc(var(--s-3) + var(--safe-t)); --ctl-w: 64px; --ctl-h: 60px; }
   body.in-room:has(.room.is-full) .toasts, .stage > .toasts { top: 92px; }
   .empty__title { font-size: var(--fs-xl); }
+
+  /* entrar na sala: o topo desce, a barra sobe e o palco cresce no lugar */
+  .room:not([hidden]) .room__top, .room:not([hidden]) .room__chips { animation: topo-desce 420ms var(--ease-folha); }
+  .room:not([hidden]) .room__bar { animation: folha-in 460ms var(--ease-folha); }
+  .room:not([hidden]) .tiles { animation: palco-in 460ms var(--ease-folha); }
+  .panel, .panel--people { transition-duration: 380ms; transition-timing-function: var(--ease-folha); }
+  .room[data-people="open"] .panel--people, .room[data-chat="open"] .panel--chat { transition: transform 420ms var(--ease-folha); }
+  .pop--menu.is-opening > .pc-menu__item, .pop--menu.is-opening > .menu__group { animation: rise 300ms var(--ease) 100ms backwards; }
+  .pop--menu.is-opening > :nth-child(n+5) { animation-delay: 140ms; }
+  .pop--menu.is-opening > :nth-child(n+8) { animation-delay: 180ms; }
+  /* as barrinhas da voz chegam 10x por segundo: a transição preenche o meio */
+  .pc-meter i, #mic-btn::before, .pc-ctl[data-proxy="mic"]::before { transition-duration: 120ms; }
 
   /* barra de baixo: botões macios, sem borda, cara de app */
   .room__bar { justify-content: space-between; padding: 0 var(--s-3) var(--safe-b); --ctl-w: 66px; --ctl-h: 60px; }
@@ -566,6 +612,8 @@ body.in-room .toasts { top: calc(72px + var(--s-6)); }
   .pop--tray { left: auto; right: -64px; transform: none; }
   .scrim { animation: fade 300ms var(--ease); }
 }
+@keyframes topo-desce { from { transform: translateY(-24px); opacity: 0; } }
+@keyframes palco-in { from { transform: scale(.96); } }
 @keyframes folha-in { from { transform: translateY(100%); } }
 @keyframes folha-out { to { transform: translateY(100%); } }
 @keyframes desce { from { opacity: 0; transform: translateY(-16px) scale(.97); } }

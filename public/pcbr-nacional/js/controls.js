@@ -186,14 +186,21 @@ export function showToast(message, opts = {}) {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.i) actions[b.dataset.i].run();
-    el.remove();
+    dropToast(el);
   });
   dom.toastLayer.prepend(el);
   // no máximo 2 avisos soltos; os que têm id (tela, mão) ficam
   const loose = dom.toastLayer.querySelectorAll('.pc-toast:not([data-id])');
   for (let i = 2; i < loose.length; i++) loose[i].remove();
-  if (!sticky) setTimeout(() => el.remove(), holdMs);
+  if (!sticky) setTimeout(() => dropToast(el), holdMs);
   return el;
+}
+
+// o aviso sai animado, e só então some
+function dropToast(el) {
+  if (!el.isConnected || el.classList.contains('is-out')) return;
+  el.classList.add('is-out');
+  setTimeout(() => el.remove(), 180);
 }
 
 export function dismissToast(id) {

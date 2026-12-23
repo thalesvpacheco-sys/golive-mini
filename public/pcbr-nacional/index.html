@@ -16,14 +16,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PCBR Reunião">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- Jost: geométrica, caixa alta forte, parecida com a dos cards do partido -->
-<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300..700&display=swap" rel="stylesheet">
+<!-- Jost: geométrica, caixa alta forte, parecida com a dos cards do partido.
+     Fonte e LiveKit moram aqui (fonts/, vendor/): nada vem de site de terceiro,
+     e a CSP do server.js bloqueia se alguém tentar. -->
+<link rel="preload" href="/pcbr-nacional/fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- design system (cores, tipos, componentes) + a tela da sala -->
 <link rel="stylesheet" href="/pcbr-nacional/tokens.css">
 <link rel="stylesheet" href="/pcbr-nacional/sala.css">
-<script src="https://unpkg.com/livekit-client@2.22.3/dist/livekit-client.umd.js"></script>
+<script src="/pcbr-nacional/vendor/livekit-client-2.22.3.umd.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 </head>
 <body class="pc">
@@ -77,6 +77,7 @@
         <span class="pc-hint" id="room-hint"></span>
         <div class="entry__or">ou</div>
         <button class="pc-btn pc-btn--secondary" type="button" id="create-room-btn">Criar uma sala nova</button>
+        <button class="pc-btn pc-btn--ghost entry__install" type="button" id="install-btn" hidden><i data-icon="download"></i>Instalar o app no celular</button>
       </div>
     </form>
   </section>

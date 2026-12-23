@@ -22,6 +22,7 @@ import { initMenus, closePops, syncScrim } from './menus.js';
 import { closeUserMenu } from './user-menu.js';
 import { setTab } from './chat.js';
 import { initTouch, sheetDrag } from './touch.js';
+import { initInstall } from './install.js';
 
 hydrateIcons();
 
@@ -147,4 +148,5 @@ window.addEventListener('resize', fitEntry);
 fitEntry();
 initUserMenu();
 initDevices();
+initInstall();
 initRoom();

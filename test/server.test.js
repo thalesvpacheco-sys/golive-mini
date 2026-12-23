@@ -200,6 +200,51 @@ test('chat: nome vem do servidor e quem não tem passe não lê nem manda', asyn
   assert.equal(oldGot.length, 0);
 });
 
+test('lixo no socket não derruba o servidor nem chega na sala', async () => {
+  const a = client((await token('lixo', 'Ana')).body.ticket);
+  const b = client((await token('lixo', 'Beto')).body.ticket);
+  const pointers = [];
+  b.s.on('pointer', (d) => pointers.push(d));
+  await wait(300);
+  for (const ev of ['join-room', 'reaction', 'pointer', 'chat-message', 'transcript-toggle', 'transcript-line']) {
+    a.s.emit(ev, null);
+    a.s.emit(ev, 'texto');
+    a.s.emit(ev, 7);
+  }
+  a.s.emit('pointer', { x: 1e9, y: 5 });
+  a.s.emit('pointer', { x: 10, y: 5 });
+  a.s.emit('chat-message', { text: 'sigo vivo' });
+  await wait(300);
+  assert.equal(server.exitCode, null);
+  assert.deepEqual(pointers.map((p) => [p.x, p.y]), [[10, 5]]);
+  assert.equal(last(b.events, 'chat-message').text, 'sigo vivo');
+});
+
+test('quem inunda o chat é cortado, e os outros continuam falando', async () => {
+  const a = client((await token('flood', 'Ana')).body.ticket);
+  const b = client((await token('flood', 'Beto')).body.ticket);
+  await wait(300);
+  for (let i = 0; i < 100; i++) a.s.emit('chat-message', { text: `spam ${i}` });
+  b.s.emit('chat-message', { text: 'oi' });
+  await wait(300);
+  assert.equal(b.events.filter(([e]) => e === 'chat-message').length, 12);
+  assert.equal(last(a.events, 'chat-message').text, 'oi');
+});
+
+test('PCBR: a página só carrega coisa do próprio servidor', async () => {
+  const res = await fetch(`${URL}/pcbr-nacional/`);
+  const csp = res.headers.get('content-security-policy');
+  assert.match(csp, /script-src 'self';/);
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.match(res.headers.get('permissions-policy'), /camera=\(self\)/);
+  const html = await res.text();
+  assert.doesNotMatch(html, /(?:src|href)="https?:/);
+  const pub = path.join(__dirname, '..', 'public');
+  const css = fs.readFileSync(path.join(pub, 'pcbr-nacional', 'tokens.css'), 'utf8');
+  const files = [...html.matchAll(/(?:src|href|srcset)="(\/pcbr-nacional\/[^"]+)"/g), ...css.matchAll(/url\((\/pcbr-nacional\/[^)]+)\)/g)].map((m) => m[1]);
+  assert.deepEqual(files.filter((f) => !fs.existsSync(path.join(pub, f))), []);
+});
+
 test('transcrição continua depois de um reinício e estado velho não religa a sala', async () => {
   const ma = { transcribing: false };
   const mb = { transcribing: false };

@@ -37,6 +37,11 @@ export function appendChatMessage({ name, text, own }) {
     : `<p class="msg__text">${escapeHtml(text)}</p>`;
   if (fig) el.classList.add('msg--fig');
   el.innerHTML = `<div class="msg__meta">${own ? '' : `<span class="msg__who">${escapeHtml(name || '')}</span>`}<span class="msg__time">${hhmm()}</span></div>${body}`;
+  // só anima se está à vista: escondida, a animação tocaria toda junta ao abrir
+  if (chatVisible()) {
+    el.classList.add('is-new');
+    el.addEventListener('animationend', () => el.classList.remove('is-new'), { once: true });
+  }
   box.append(el);
   while (box.children.length > CHAT_MAX) box.firstElementChild.remove();
   if (stick) {

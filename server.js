@@ -33,16 +33,50 @@ const app = express();
 // enxerga todo mundo com o IP do proxy e bloqueia a sala inteira junta.
 app.set('trust proxy', 1);
 const server = http.createServer(app);
-const io = new Server(server);
+// mensagem do chat tem no máximo 500 letras e a fala da ata 2000: 16 KB sobra
+// (o padrão do Socket.io é 1 MB, um convite pra entupir o servidor)
+const io = new Server(server, { maxHttpBufferSize: 16 * 1024 });
 
-// Cabeçalhos de segurança básicos (CSP desligada: o front carrega o LiveKit e
-// o Socket.io de CDN e usa inline <style>/<script type="module"> — travar isso
-// pediria uma reescrita maior do front que não vale a pena agora).
+// Cabeçalhos de segurança básicos. A CSP fica desligada na Toca, que ainda
+// carrega coisas de CDN e tem <script> inline; os espaços próprios têm a deles.
 app.use(helmet({ contentSecurityPolicy: false }));
+// câmera, microfone e tela só pra esta página, nunca pra um iframe de fora
+app.use((req, res, next) => {
+  res.set('Permissions-Policy', 'camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=()');
+  next();
+});
+
+// CSP dos espaços próprios: só roda script que está no nosso servidor, e a
+// página só conversa com ele e com o LiveKit. Mesmo que alguém consiga enfiar
+// HTML num nome ou mensagem, o navegador não executa nem manda dados pra fora.
+function livekitHosts() {
+  // no LiveKit Cloud a chamada passa por endereços regionais do mesmo domínio
+  const hosts = ['https://*.livekit.cloud', 'wss://*.livekit.cloud'];
+  try {
+    const { host, protocol } = new URL(LIVEKIT_URL);
+    const tls = protocol === 'wss:' || protocol === 'https:';
+    hosts.push(`${tls ? 'wss' : 'ws'}://${host}`, `${tls ? 'https' : 'http'}://${host}`);
+  } catch (e) { /* LiveKit não configurado */ }
+  return hosts;
+}
+const SPACE_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob: mediastream:",
+  "worker-src 'self' blob:",
+  `connect-src 'self' ${livekitHosts().join(' ')}`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
 app.use(express.json({ limit: '2kb' }));
 // espaços próprios são só por link: fora da pesquisa
 app.use([...SPACES].map((space) => `/${space}`), (req, res, next) => {
   res.set('X-Robots-Tag', 'noindex, nofollow');
+  res.set('Content-Security-Policy', SPACE_CSP);
   next();
 });
 app.use(express.static(path.join(__dirname, 'public')));
@@ -138,13 +172,41 @@ app.post('/api/livekit-token', rateLimit({ windowMs: 60_000, max: 30 }), async (
   }
 });
 
+// Quantas vezes cada pessoa pode mandar cada coisa: [máximo, em quantos ms].
+// Folgado pra gente de verdade, curto pra quem quer inundar a sala.
+const EVENT_LIMITS = {
+  'join-room': [10, 10_000],
+  reaction: [20, 5_000],
+  pointer: [30, 5_000],
+  'chat-message': [12, 5_000],
+  'transcript-toggle': [6, 10_000],
+  'transcript-line': [30, 10_000],
+};
+
+// Todo evento passa por aqui. O que chega do navegador é dado de estranho: se
+// não for um objeto vira {}, senão um simples `null` derrubava o servidor
+// (e todas as salas) na hora de ler os campos.
+function listen(socket, event, handler) {
+  const [max, windowMs] = EVENT_LIMITS[event];
+  let count = 0;
+  let resetAt = 0;
+  socket.on(event, (data) => {
+    const now = Date.now();
+    if (now >= resetAt) { count = 0; resetAt = now + windowMs; }
+    if (++count > max) return;
+    handler(data && typeof data === 'object' ? data : {});
+  });
+}
+
+const isPercent = (n) => typeof n === 'number' && n >= 0 && n <= 100; // NaN não passa
+
 const transcribingRooms = new Set(); // salas com a transcrição ligada
 
 // Socket.io fica só com o que não é mídia: chat, reações, apontador e transcrição.
 // Quem entra/sai e o estado de mic/câmera/tela vêm do próprio LiveKit.
 io.on('connection', (socket) => {
   // sala, identidade e nome vêm do passe assinado, não do que o cliente diz
-  socket.on('join-room', ({ ticket, transcribing } = {}) => {
+  listen(socket, 'join-room', ({ ticket, transcribing }) => {
     const pass = readTicket(ticket);
     if (!pass || !isValidRoomKey(pass.roomId) || socket.data.roomId) return;
     const { roomId } = pass;
@@ -168,18 +230,18 @@ io.on('connection', (socket) => {
 
   // reacao rapida (emoji flutuante) — limitada a um conjunto fixo pra evitar spam de texto arbitrário
   const ALLOWED_REACTIONS = new Set(['❤️', '😂', '😱', '👏', '👍']); // 👍 = joinha do PCBR
-  socket.on('reaction', ({ emoji } = {}) => {
+  listen(socket, 'reaction', ({ emoji }) => {
     const { roomId, peerId } = socket.data || {};
     if (!roomId || !ALLOWED_REACTIONS.has(emoji)) return;
     socket.to(roomId).emit('reaction', { peerId, emoji });
   });
 
-  // apontador ao vivo — só repassa a posição (0-100, em %) pra sala; sem
-  // guardar nada nem validar demais, é só um ping visual passageiro.
+  // apontador ao vivo — só repassa a posição (0-100, em %) pra sala, sem
+  // guardar nada: é só um ping visual passageiro.
   // `sharer` = de quem é a tela apontada (pode haver mais de uma transmissão)
-  socket.on('pointer', ({ x, y, sharer } = {}) => {
+  listen(socket, 'pointer', ({ x, y, sharer }) => {
     const { roomId, peerId } = socket.data || {};
-    if (!roomId || typeof x !== 'number' || typeof y !== 'number') return;
+    if (!roomId || !isPercent(x) || !isPercent(y)) return;
     socket.to(roomId).emit('pointer', { peerId, x, y, sharer: typeof sharer === 'string' ? sharer.slice(0, 64) : undefined });
   });
 
@@ -188,7 +250,7 @@ io.on('connection', (socket) => {
   // já desenha a própria mensagem na hora (ver app.js), então aqui só
   // repassa pros OUTROS (socket.to, não io.to).
   const MAX_CHAT_LENGTH = 500;
-  socket.on('chat-message', ({ text } = {}) => {
+  listen(socket, 'chat-message', ({ text }) => {
     const { roomId, peerId } = socket.data || {};
     if (!roomId || typeof text !== 'string') return;
     const trimmed = text.trim().slice(0, MAX_CHAT_LENGTH);
@@ -200,7 +262,7 @@ io.on('connection', (socket) => {
   // API) e manda o texto pra cá; o servidor só repassa com o nome de quem
   // falou. Guarda apenas se a sala está transcrevendo (pra quem entra depois
   // já começar ligado), nunca o texto.
-  socket.on('transcript-toggle', ({ on } = {}) => {
+  listen(socket, 'transcript-toggle', ({ on }) => {
     const { roomId } = socket.data || {};
     if (!roomId) return;
     if (on) transcribingRooms.add(roomId); else transcribingRooms.delete(roomId);
@@ -208,7 +270,7 @@ io.on('connection', (socket) => {
   });
 
   const MAX_TRANSCRIPT_LENGTH = 2000;
-  socket.on('transcript-line', ({ text } = {}) => {
+  listen(socket, 'transcript-line', ({ text }) => {
     const { roomId, peerId } = socket.data || {};
     if (!roomId || !transcribingRooms.has(roomId) || typeof text !== 'string') return;
     const trimmed = text.trim().slice(0, MAX_TRANSCRIPT_LENGTH);

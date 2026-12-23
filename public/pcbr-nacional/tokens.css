@@ -2,8 +2,11 @@
    PCBR Nacional — design system (tema branco)
    Tokens + componentes base do centro de reunião.
    Vira o public/pcbr-nacional/marca.css quando o visual for aprovado.
-   Fonte: Jost (Google Fonts), pesos 400 · 450 · 600 (variável). Ícones: Lucide 1.95 (traço 1,75px).
+   Fonte: Jost (fonts/, licença OFL), pesos 400 · 450 · 600 (variável). Ícones: Lucide 1.95 (traço 1,75px).
    ========================================================================== */
+
+@font-face { font-family: "Jost"; font-weight: 300 700; font-display: swap; src: url(/pcbr-nacional/fonts/jost-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Jost"; font-weight: 300 700; font-display: swap; src: url(/pcbr-nacional/fonts/jost-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 :root {
   /* --- Paleta (valores crus) --- */
@@ -77,7 +80,10 @@
   /* --- Movimento --- */
   --dur-1: 120ms; --dur-2: 220ms; --dur-3: 360ms;
   --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-folha: cubic-bezier(.32, .72, 0, 1);  /* folhas do celular: solta rápido e pousa macio */
 }
+/* Celular e tablet: letra mais leve (na tela pequena o mesmo peso parece mais grosso) */
+@media (max-width: 1099px) { :root { --fw-medium: 400; --fw-bold: 500; } }
 
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -215,5 +221,5 @@ body.pc {
 
 /* ---------- Movimento reduzido ---------- */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 }

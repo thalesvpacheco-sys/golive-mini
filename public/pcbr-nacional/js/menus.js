@@ -118,6 +118,9 @@ function showPop(which) {
   }
   cancelLeave(el);
   el.hidden = false;
+  // os itens entram em cascata só ao abrir (ligar uma opção redesenha a lista)
+  el.classList.add('is-opening');
+  setTimeout(() => el.classList.remove('is-opening'), 600);
   el.style.translate = '';
   if (bp() !== 'mobile' || which === 'tray') {
     // não deixa sair da tela (no tablet o "Mais" fica perto da beirada)

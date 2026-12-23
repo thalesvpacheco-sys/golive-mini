@@ -5,7 +5,7 @@
 // medimos o volume. Só liga depois que a pessoa já usou o mic NESTA chamada —
 // assim nunca abre o microfone de surpresa em quem nunca ligou.
 
-import { state } from './state.js';
+import { state, onPhone } from './state.js';
 import { showToast, toggleMic } from './controls.js';
 import { t } from './i18n.js';
 
@@ -21,7 +21,9 @@ let starting = false;
 let loud = 0;
 let lastWarn = 0;
 
-const wanted = () => Boolean(state.room) && !state.micEnabled && state.micEverOn;
+// No celular não: seria o microfone aberto com a pessoa no mudo, gastando
+// bateria e com a bolinha de "gravando" acesa.
+const wanted = () => !onPhone && Boolean(state.room) && !state.micEnabled && state.micEverOn;
 
 // chamada sempre que o mic liga/desliga e ao sair da sala
 export function syncMuteWarning() {

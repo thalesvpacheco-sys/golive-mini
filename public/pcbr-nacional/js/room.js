@@ -3,7 +3,7 @@
 // e apontador vão pelo Socket.io. Mesma lógica da Toca; o que muda aqui é a
 // tela: entrada com a marca do partido, tela "Você saiu da sala" e avisos.
 
-import { dom, state } from './state.js';
+import { dom, state, onPhone } from './state.js';
 import { ensureParticipant, attachCamera, attachVoice, attachScreen, removeParticipant, removeElements, setSharingScreen, setSpeaking, updateTile, renderParticipantsList } from './participants.js';
 import { resetLayout } from './layout.js';
 import { spawnReaction, spawnPointerPing, showToast, toggleCinemaMode, setHandButton, renderBar, copyRoomLink } from './controls.js';
@@ -32,6 +32,11 @@ const ROOM_ID_PATTERN = /^[a-zA-Z0-9_-]{1,40}$/;
 const SPACE = document.documentElement.dataset.space;
 const LAST_ROOM_KEY = SPACE ? `golive-last-room:${SPACE}` : 'golive-last-room';
 const NAME_KEY = 'golive-last-name';
+
+// Câmera do celular: 540p a 24 quadros. Codificar vídeo é o que mais esquenta o
+// aparelho, e isto dá quase metade dos pixels por segundo do 720p a 30. Na
+// grade ninguém nota: os quadros são menores que isso.
+const PHONE_CAMERA = { width: 960, height: 540, frameRate: 24 };
 
 // ---------- telas ----------
 
@@ -264,7 +269,7 @@ async function joinRoom() {
   const room = new Room({
     adaptiveStream: true, // cada vídeo chega no tamanho em que está sendo mostrado (e pausa escondido)
     dynacast: true, // camada de câmera que ninguém está vendo para de ser enviada
-    videoCaptureDefaults: { resolution: VideoPresets.h720.resolution, ...(devices.videoinput && { deviceId: devices.videoinput }) },
+    videoCaptureDefaults: { resolution: onPhone ? PHONE_CAMERA : VideoPresets.h720.resolution, ...(devices.videoinput && { deviceId: devices.videoinput }) },
     ...(devices.audioinput && { audioCaptureDefaults: { deviceId: devices.audioinput } }),
     ...(devices.audiooutput && { audioOutput: { deviceId: devices.audiooutput } }),
     publishDefaults: { videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360] },

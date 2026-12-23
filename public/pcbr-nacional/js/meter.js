@@ -7,11 +7,11 @@
 // diferente conforme a pessoa fala. O seu traço no botão ajuda a ver se o
 // microfone está pegando, o que também é o que vai pra ata.
 
-import { state, dom } from './state.js';
+import { state, dom, onPhone } from './state.js';
 
 const { Track } = window.LivekitClient;
 
-const FRAME_MS = 33; // ~30 quadros por segundo bastam
+const FRAME_MS = onPhone ? 100 : 33; // ~30 por segundo; no celular 10, e o CSS amacia
 const TALK_RMS = 0.012; // volume a partir do qual conta como fala
 const HOLD_MS = 450; // as barras ficam um pouquinho depois da última sílaba
 // faixas da voz em Hz (uma por barra); a ordem na tela põe os graves no meio
@@ -80,7 +80,7 @@ function sync() {
     seen.add(key);
   });
   [...meters.keys()].forEach((key) => { if (!seen.has(key)) drop(key); });
-  if (meters.size && !raf) raf = requestAnimationFrame(tick);
+  if (meters.size && !raf) next();
 }
 
 function measure(m, now) {
@@ -129,13 +129,24 @@ function paint(key, m, talking = false) {
   }
 }
 
+// no celular um timer: o requestAnimationFrame acordaria o aparelho 60 a 120
+// vezes por segundo só pra descobrir que ainda não é hora
+function next() {
+  raf = onPhone ? setTimeout(() => tick(performance.now()), FRAME_MS) : requestAnimationFrame(tick);
+}
+
 function tick(now) {
   raf = 0;
   if (!meters.size) return;
-  raf = requestAnimationFrame(tick);
-  if (document.hidden || now - last < FRAME_MS) return;
+  next();
+  if (document.hidden || (!onPhone && now - last < FRAME_MS)) return;
   last = now;
-  meters.forEach((m, key) => paint(key, m, measure(m, now)));
+  meters.forEach((m, key) => {
+    const talking = measure(m, now);
+    // calado e já apagado: não tem o que redesenhar (menos o traço do seu mic)
+    if (talking || m.shown || key === 'local') paint(key, m, talking);
+    m.shown = talking;
+  });
 }
 
 export function initMeter() {
