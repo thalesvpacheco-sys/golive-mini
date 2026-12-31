@@ -36,14 +36,14 @@
   <header class="topo">
     <a class="topo__logos" href="/pcbr-nacional/" aria-label="Ir pra reunião"><img src="/pcbr-nacional/logos/pcbr-branco.svg" alt=""><img src="/pcbr-nacional/logos/ujc-branco.svg" alt=""></a>
     <span class="topo__sep" aria-hidden="true"></span>
-    <div class="topo__id"><p class="topo__titulo">Docs e <em>infos</em></p><p class="topo__sub" id="titulo"></p></div>
+    <div class="topo__id"><p class="topo__titulo">Docs e <em>infos</em></p><p class="topo__sub" id="titulo"></p><p class="topo__sub topo__onde" id="onde"></p></div>
     <label class="sr-only" for="busca">Buscar nas transcrições e na conversa</label>
     <span class="topo__busca"><i data-icon="search"></i><input class="pc-input" id="busca" type="search" placeholder="Buscar nos áudios e na conversa" autocomplete="off"></span>
     <button class="pc-btn pc-btn--ghost" type="button" id="ver-fichario" aria-pressed="true" aria-controls="controle"><i data-icon="archive"></i>Fichário</button>
-    <a class="pc-btn pc-btn--ghost topo__reuniao" href="/pcbr-nacional/"><i data-icon="video"></i>Reunião</a>
-    <button class="pc-btn pc-btn--ghost" type="button" id="sair"><i data-icon="log-out"></i>Sair</button>
+    <a class="pc-btn pc-btn--ghost topo__reuniao" href="/pcbr-nacional/"><i data-icon="video"></i><span>Reunião</span></a>
+    <button class="pc-btn pc-btn--ghost" type="button" id="sair"><i data-icon="log-out"></i><span>Sair</span></button>
   </header>
-  <nav class="assuntos pc-scroll" id="assuntos" aria-label="Assuntos"></nav>
+  <nav class="assuntos pc-scroll" id="assuntos" aria-label="Assuntos" tabindex="-1"></nav>
   <main class="miolo pc-scroll" id="miolo" tabindex="-1"></main>
   <div class="player" id="player" role="group" aria-label="Tocando agora" hidden>
     <button class="audio__play" type="button" id="player-botao"></button>
@@ -55,7 +55,10 @@
     <button class="pc-btn pc-btn--secondary num" type="button" id="player-vel" aria-label="Velocidade">1x</button>
     <button class="pc-btn pc-btn--ghost pc-btn--icon" type="button" id="player-fechar" aria-label="Fechar o player"><i data-icon="x"></i></button>
   </div>
-  <aside class="controle pc-scroll" id="controle" aria-label="Fichário"></aside>
+  <aside class="controle pc-scroll" id="controle" aria-label="Fichário" tabindex="-1"></aside>
+  <!-- celular: fundo das folhas e a barra de baixo -->
+  <div class="fundo" id="fundo"></div>
+  <nav class="abas" id="abas" aria-label="Menu"></nav>
 </div>
 
 <div class="aviso-ficha" id="aviso" role="status" hidden></div>

@@ -29,6 +29,8 @@ try { controle = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* sem a
 /* ---------- Senha ---------- */
 function mostrarPorta(erro = '') {
   dados = null;
+  if (folha) { folha = null; pintarFolha(); }
+  $('docs').classList.remove('buscando');
   pararSom();
   ['visor', 'ficha', 'roteiro'].forEach((id) => { if ($(id).open) $(id).close(); });
   $('controle').replaceChildren();
@@ -175,6 +177,7 @@ const estreita = () => matchMedia('(max-width: 1099px)').matches;
 function mostrarFicha(f) {
   filtro = '';
   if (!estreita()) abrirPainel(true);
+  else if (folha !== 'controle') abrirFolha('controle');
   desenharControle();
   moverGavetas([...abertas, f.assunto]);
   const n = $('controle').querySelector(`[data-ficha="${CSS.escape(f.id)}"]`);
@@ -210,7 +213,8 @@ function irPraFonte(f) {
   if (arq.tipo !== 'audio') return ver(arq, f.fonte.seg);
   // mostra de onde saiu: vai até o áudio no meio da tela
   const achar = () => $('miolo').querySelector(`[data-som="${arq.id}"]`)?.closest('.audio');
-  if (!achar()) { $('busca').value = ''; abrir(dados.assuntos.find((a) => a.arquivos.includes(arq)).id); }
+  if (achar()) fecharFolha();
+  else { $('busca').value = ''; abrir(dados.assuntos.find((a) => a.arquivos.includes(arq)).id, true); }
   const linha = achar();
   linha.scrollIntoView({ block: 'center', behavior: 'smooth' });
   piscar(linha);
@@ -269,8 +273,8 @@ function desenharControle() {
   const rolagem = $('controle').scrollTop;
   const achadas = todas.filter((f) => f.carimbo === filtro);
   $('controle').replaceChildren(el('div', { className: 'controle__dentro' },
-    el('div', { className: 'controle__topo' }, el('h2', {}, icone('archive'), 'Fichário'),
-      el('button', { type: 'button', className: 'pc-btn pc-btn--secondary', onclick: () => novaFicha() }, icone('plus'), 'Nova ficha')),
+    el('div', { className: 'controle__topo folha__topo' }, el('h2', {}, icone('archive'), 'Fichário'),
+      el('button', { type: 'button', className: 'pc-btn pc-btn--secondary', onclick: () => novaFicha() }, icone('plus'), 'Nova ficha'), fecharX()),
     el('select', { ariaLabel: 'Filtrar pelo carimbo', onchange: (e) => { filtro = e.target.value; desenharControle(); } },
       [['', 'Todos os carimbos'], ...Object.entries(CARIMBOS)].map(([v, nome]) => el('option', { value: v, selected: v === filtro }, `${nome} (${v ? todas.filter((f) => f.carimbo === v).length : todas.length})`))),
     filtro
@@ -289,15 +293,114 @@ function desenharControle() {
 const KEY_PAINEL = 'pcbr-docs-painel';
 function abrirPainel(aberto) {
   $('docs').classList.toggle('sem-fichario', !aberto);
-  $('controle').inert = !aberto && !estreita();
+  pintarFolha();
   $('ver-fichario').ariaPressed = String(aberto);
   gravar(KEY_PAINEL, aberto);
 }
-$('ver-fichario').addEventListener('click', () => {
-  if (estreita()) return $('controle').scrollIntoView({ behavior: 'smooth' });
-  abrirPainel($('docs').classList.contains('sem-fichario'));
+$('ver-fichario').addEventListener('click', () => abrirPainel($('docs').classList.contains('sem-fichario')));
+
+/* Celular: assuntos e fichário são folhas que sobem por cima. Abrir uma entra
+   no histórico, pro "voltar" do aparelho fechar a folha em vez de sair daqui. */
+let folha = null; // 'assuntos' | 'controle'
+function pintarFolha() {
+  const cel = estreita();
+  for (const id of ['assuntos', 'controle']) {
+    $(id).classList.toggle('is-em-cima', cel && folha === id);
+    $(id).inert = cel ? folha !== id : id === 'controle' && $('docs').classList.contains('sem-fichario');
+  }
+  ['miolo', 'player'].forEach((id) => { $(id).inert = cel && Boolean(folha); });
+  $('docs').querySelector('.topo').inert = cel && Boolean(folha);
+  document.documentElement.classList.toggle('com-folha', cel && Boolean(folha));
+  if (dados) desenharAbas();
+}
+function abrirFolha(id) {
+  if (folha === id) return fecharFolha();
+  history[folha ? 'replaceState' : 'pushState']({ folha: true }, '');
+  folha = id;
+  pintarFolha();
+  $(id).focus({ preventScroll: true });
+}
+function fecharFolha() {
+  if (!folha) return;
+  folha = null;
+  pintarFolha();
+  if (history.state?.folha) history.back();
+}
+const fecharX = () => el('button', { type: 'button', className: 'pc-btn pc-btn--ghost pc-btn--icon so-folha', ariaLabel: 'Fechar', onclick: fecharFolha }, icone('x'));
+$('fundo').addEventListener('click', fecharFolha);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && folha && !document.querySelector('dialog[open]')) fecharFolha(); });
+matchMedia('(max-width: 1099px)').addEventListener('change', () => { if (folha) fecharFolha(); else pintarFolha(); });
+
+// Arrastar o topo da folha pra baixo fecha: passou de 110px ou soltou rápido
+for (const id of ['assuntos', 'controle']) {
+  $(id).addEventListener('pointerdown', (e) => {
+    if (!folha || e.button > 0 || !e.target.closest('.folha__topo') || e.target.closest('button')) return;
+    const n = $(id);
+    const y0 = e.clientY;
+    const t0 = performance.now();
+    let d = 0;
+    const mover = (ev) => { d = Math.max(0, ev.clientY - y0); n.style.transition = 'none'; n.style.translate = `0 ${d}px`; };
+    const soltar = (ev) => {
+      removeEventListener('pointermove', mover);
+      removeEventListener('pointerup', soltar);
+      removeEventListener('pointercancel', soltar);
+      n.style.transition = n.style.translate = '';
+      if (ev.type === 'pointerup' && (d > 110 || (d > 30 && d / (performance.now() - t0) > 0.6))) fecharFolha();
+    };
+    addEventListener('pointermove', mover);
+    addEventListener('pointerup', soltar);
+    addEventListener('pointercancel', soltar);
+  });
+}
+
+// O teclado do iPhone cobre a página em vez de encolher: o CSS sobe o diálogo
+if (window.visualViewport) {
+  const teclado = () => {
+    const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zoom')) || 1;
+    const alto = Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop);
+    document.documentElement.style.setProperty('--teclado', `${Math.round((alto > 80 ? alto : 0) / z)}px`);
+  };
+  ['resize', 'scroll'].forEach((e) => visualViewport.addEventListener(e, teclado));
+}
+
+function desenharAbas() {
+  const total = dados.assuntos.reduce((n, a) => n + faltam(a), 0);
+  const buscando = $('docs').classList.contains('buscando');
+  const onde = folha || (buscando ? 'busca' : ['geral', 'conversa'].includes(atual) ? atual : 'assuntos');
+  const aba = (id, nome, qual, agir, n) => el('button', { type: 'button', className: 'aba', 'data-aba': id, 'aria-current': onde === id ? 'true' : undefined, onclick: agir },
+    el('span', { className: 'aba__icone' }, icone(qual), n > 0 && el('span', { className: 'aba__n num' }, n, el('span', { className: 'sr-only' }, ' pendências'))), nome);
+  $('abas').replaceChildren(
+    aba('geral', 'Início', 'layout-grid', () => irPara('geral')),
+    aba('assuntos', 'Assuntos', 'menu', () => abrirFolha('assuntos')),
+    aba('controle', 'Fichário', 'archive', () => abrirFolha('controle'), total),
+    aba('conversa', 'Conversa', 'message-square', () => irPara('conversa')),
+    aba('busca', 'Buscar', 'search', () => {
+      const era = $('docs').classList.contains('buscando') && !folha;
+      fecharFolha();
+      if (era) { $('docs').classList.remove('buscando'); if ($('busca').value) { $('busca').value = ''; abrir(atual); } else desenharAbas(); return; }
+      $('docs').classList.add('buscando');
+      desenharAbas();
+      $('busca').focus({ preventScroll: true }); // dentro do toque, senão o iPhone não abre o teclado
+    }),
+  );
+}
+// Tocar na aba onde já se está volta pro topo
+function irPara(id) {
+  if (id === atual && !$('busca').value && !folha) return scrollTo({ top: 0, behavior: 'smooth' });
+  $('busca').value = '';
+  abrir(id, true);
+}
+history.scrollRestoration = 'manual';
+const rolagens = {};
+addEventListener('popstate', () => {
+  if (!dados) return;
+  if (folha) { folha = null; pintarFolha(); }
+  const id = location.hash.slice(1) || 'geral';
+  if (id === atual) return;
+  $('busca').value = '';
+  abrir(id);
+  if (estreita()) scrollTo(0, rolagens[id] || 0);
 });
-matchMedia('(max-width: 1099px)').addEventListener('change', () => { $('controle').inert = !estreita() && $('docs').classList.contains('sem-fichario'); });
 try { if (localStorage.getItem(KEY_PAINEL) === 'false') abrirPainel(false); } catch { /* sem armazenamento */ }
 
 async function copiar(botao, texto) {
@@ -371,7 +474,8 @@ function editarFicha(f) {
   mostrarMotivo();
   $('ficha').showModal();
   $('ficha').querySelector('.visor__corpo').scrollTop = 0;
-  if (!frases.length) $('ficha-texto').focus();
+  // mudar uma ficha no celular não abre o teclado em cima dela
+  if (!frases.length && !(f.id && estreita())) $('ficha-texto').focus();
 }
 const carimboEscolhido = () => $('ficha-carimbos').querySelector(':checked').value;
 function mostrarMotivo() { $('ficha-motivo-caixa').hidden = carimboEscolhido() !== 'nao'; }
@@ -431,7 +535,9 @@ function desenharAssuntos() {
     type: 'button', className: 'assunto', 'aria-current': id === atual && !$('busca').value ? 'page' : undefined,
     onclick: () => { $('busca').value = ''; abrir(id, true); },
   }, icone(qual), el('span', {}, nome, el('small', {}, detalhe)));
+  desenharAbas();
   $('assuntos').replaceChildren(
+    el('div', { className: 'folha__topo so-folha' }, el('h2', {}, 'Assuntos'), fecharX()),
     item('geral', 'Visão geral', 'O que usar e o que falta', 'layout-grid'),
     ...dados.assuntos.map((a) => {
       const n = faltam(a);
@@ -442,22 +548,27 @@ function desenharAssuntos() {
 }
 
 function abrir(id, focar) {
+  const antes = atual;
+  rolagens[antes] = scrollY;
   atual = ['geral', 'conversa', ...dados.assuntos.map((a) => a.id)].includes(id) ? id : 'geral';
-  history.replaceState(null, '', atual === 'geral' ? location.pathname : `#${atual}`);
+  // trocar de tela entra no histórico; vindo de uma folha, ocupa o lugar dela
+  history[focar && atual !== antes && !history.state?.folha ? 'pushState' : 'replaceState'](null, '', atual === 'geral' ? location.pathname : `#${atual}`);
+  if (!$('busca').value && focar) $('docs').classList.remove('buscando');
+  if (folha) { folha = null; pintarFolha(); }
   desenharAssuntos();
   filtro = '';
   desenharControle();
   void $('controle').offsetWidth; // desenha como estava, pra gaveta abrir animada
   moverGavetas([atual].filter((x) => dados.assuntos.some((y) => y.id === x)));
   const a = dados.assuntos.find((x) => x.id === atual);
+  $('onde').textContent = a ? a.nome : atual === 'conversa' ? 'Conversa completa' : dados.titulo;
   $('miolo').replaceChildren(...(a ? telaAssunto(a) : atual === 'conversa' ? telaConversa() : telaGeral()));
   atualizarSom();
   $('miolo').scrollTop = 0;
   $('controle').scrollTop = 0;
   if (!focar) return;
   $('miolo').focus({ preventScroll: true });
-  $('assuntos').querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
-  if (matchMedia('(max-width: 1099px)').matches) $('miolo').scrollIntoView();
+  if (estreita()) scrollTo(0, 0);
 }
 
 /* ---------- Miolo ---------- */
@@ -613,6 +724,8 @@ function telaGeral() {
   ), ...dados.documentos.map((d) => el('p', { className: 'resumo' }, 'Pra ler fora daqui: ', el('a', { href: fonte(d), download: d.nome }, 'baixar o resumo em Word')))];
 }
 
+const atalho = (nome, n, qual, ir) => el('button', { type: 'button', onclick: ir }, icone(qual), nome, el('b', { className: 'num' }, n));
+
 function telaAssunto(a) {
   const escrito = a.temos.filter(([t]) => /^(Documentado|Escrito|Por escrito|Conta)/.test(t));
   const falado = a.temos.filter((x) => !escrito.includes(x));
@@ -621,14 +734,16 @@ function telaAssunto(a) {
     el('h2', {}, icone(qual), nome), el('dl', {}, itens.map(([t, d]) => el('div', {}, el('dt', {}, t), el('dd', {}, d)))));
   const audios = a.arquivos.filter((f) => f.tipo === 'audio');
   const vistos = a.arquivos.filter((f) => f.tipo !== 'audio');
-  const n = faltam(a);
   const temAgora = pendencias(a).length > 0;
   return [bento(
     cartaz(a.nome, { faixa: a.situacao, destaque: a.destaque, icone: a.icone, classe: `cartaz--${dados.assuntos.indexOf(a) % 3} ${temAgora ? 'b-cartaz' : 'b-inteiro'}` }),
     temAgora && blocoAgora(a),
-    el('button', { type: 'button', className: 'pc-btn pc-btn--secondary so-celular', onclick: () => $('controle').scrollIntoView({ behavior: 'smooth' }) }, icone('archive'), `Ver o fichário${n ? ` (${n === 1 ? 'falta 1' : `faltam ${n}`})` : ''}`),
+    el('div', { className: 'atalhos so-celular', role: 'group', ariaLabel: 'Ir para' },
+      atalho('Fichas', fichas(a.id).length, 'archive', () => abrirFolha('controle')),
+      vistos.length > 0 && atalho('Prints', vistos.length, 'eye', () => $('prints').scrollIntoView({ behavior: 'smooth' })),
+      audios.length > 0 && atalho('Áudios', audios.length, 'headphones', () => $('audios').scrollIntoView({ behavior: 'smooth' }))),
     bloco('Por escrito', escrito, falado, 'file-text'), bloco('Relatos e falas', falado, escrito, 'quote'),
-    vistos.length > 0 && el('section', { className: 'b-inteiro' }, el('div', { className: 'secao' }, faixa('Prints e vídeos')), grade(vistos)),
+    vistos.length > 0 && el('section', { className: 'b-inteiro', id: 'prints' }, el('div', { className: 'secao' }, faixa('Prints e vídeos')), grade(vistos)),
     audios.length > 0 && listaDeAudios(audios),
   )];
 }
@@ -643,10 +758,10 @@ function listaDeAudios(audios) {
     [...filtros.children].forEach((b) => { b.ariaPressed = String((b.dataset.voz || '') === voz); });
     atualizarSom();
   };
-  const opcao = (voz, nome, n) => el('button', { type: 'button', 'data-voz': voz, onclick: () => mostrar(voz) }, `${nome} (${n})`);
+  const opcao = (voz, nome, n) => el('button', { type: 'button', 'data-voz': voz, onclick: () => { mostrar(voz); if (estreita()) $('audios').scrollIntoView(); } }, `${nome} (${n})`);
   filtros.append(opcao('', 'Todos', audios.length), ...vozes.map((v) => opcao(v, v, audios.filter((f) => f.quem === v).length)));
   mostrar('');
-  return el('section', { className: 'b-inteiro' },
+  return el('section', { className: 'b-inteiro', id: 'audios' },
     el('div', { className: 'secao secao--audios' }, faixa('Áudios'), vozes.length > 1 && filtros),
     el('p', { className: 'pc-muted aviso' }, 'A transcrição é automática e pode ter erro. Ouça antes de citar.'), caixa);
 }
