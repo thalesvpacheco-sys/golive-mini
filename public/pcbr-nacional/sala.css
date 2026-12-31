@@ -37,6 +37,8 @@ html:has(body.in-room), body.in-room { height: 100%; overflow: hidden; overscrol
 .entry__or::before, .entry__or::after { content: ""; flex: 1; height: 1px; background: var(--c-line); }
 .entry__fig img { display: block; pointer-events: none; user-select: none; }
 
+.entry__docs { color: var(--c-action); font-size: var(--fs-sm); text-underline-offset: 3px; }
+
 /* Computador: a montagem feita no montador, numa tela de 1600×1000.
    Cada peça usa as medidas de lá em px e o "zoom: var(--k)" (calculado em
    app.js) faz tudo acompanhar o tamanho da janela. O de cima fica preso no
@@ -67,6 +69,7 @@ html:has(body.in-room), body.in-room { height: 100%; overflow: hidden; overscrol
   .entry__install { display: none; }
   .entry__foot #create-room-btn { min-height: 0; height: auto; padding: 0; border: 0; background: none; color: var(--c-action); font-size: var(--fs-sm); text-decoration: underline; text-underline-offset: 3px; }
   .entry__foot #create-room-btn:active { color: var(--c-action-hover); }
+  .entry__foot .pc-hint { flex: 1; }
 }
 
 /* Celular e tablet em pé: a variação P3 — foto do ato com Lênin em cima e
@@ -104,6 +107,7 @@ html:has(body.in-room), body.in-room { height: 100%; overflow: hidden; overscrol
   #join-btn { order: 4; width: 100%; }
   .entry__or { order: 5; }
   #create-room-btn { order: 6; width: 100%; }
+  .entry__docs { order: 8; align-self: center; padding: var(--s-3); }
   .entry__install { order: 7; width: 100%; margin-top: calc(var(--s-2) - var(--s-5)); color: var(--c-action); }
   /* os campos chegam em cascata, depois da folha */
   .entry__title, .entry__row > *, .entry__or, .entry__foot > .pc-btn { animation: rise 420ms var(--ease) backwards; }

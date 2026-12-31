@@ -10,10 +10,12 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
 const { io } = require('socket.io-client');
+const os = require('node:os');
+const { cifrar, decifrar, trancarChave } = require('../cofre');
 
 const PORT = 3990 + Math.floor(Math.random() * 9);
 const URL = `http://localhost:${PORT}`;
-const ENV = { ...process.env, PORT: String(PORT), LIVEKIT_URL: 'ws://127.0.0.1:1', LIVEKIT_API_KEY: 'k', LIVEKIT_API_SECRET: 'segredo-de-teste' };
+const ENV = { ...process.env, PORT: String(PORT), LIVEKIT_URL: 'ws://127.0.0.1:1', LIVEKIT_API_KEY: 'k', LIVEKIT_API_SECRET: 'segredo-de-teste', COFRE_PASTA: fs.mkdtempSync(path.join(os.tmpdir(), 'cofre-')) };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let server;
@@ -61,6 +63,7 @@ before(startServer);
 after(async () => {
   sockets.forEach((s) => s.close());
   if (server.exitCode === null) await stopServer();
+  fs.rmSync(ENV.COFRE_PASTA, { recursive: true, force: true });
 });
 
 test('token traz passe do chat e permissão pra publicar atributos', async () => {
@@ -308,4 +311,43 @@ test('transcrição continua depois de um reinício e estado velho não religa a
   await wait(300);
   assert.equal(last(c.events, 'transcript-state').on, false);
   assert.equal(last(a.events, 'transcript-state').on, false);
+});
+
+test('docs do PCBR: nada sai sem a senha certa', async () => {
+  const api = `${URL}/pcbr-nacional/api/docs`;
+  const [chave, id] = [Buffer.alloc(32, 5), 'c'.repeat(24)];
+  const grava = (nome, dados) => fs.writeFileSync(path.join(ENV.COFRE_PASTA, `${nome}.bin`), dados);
+  grava('chave', await trancarChave('abcd-efgh', chave));
+  grava('indice', cifrar(chave, 'indice', Buffer.from(JSON.stringify({ assuntos: [{ arquivos: [{ id, tipo: 'audio', mime: 'audio/ogg', nome: 'a.opus' }] }], documentos: [] }))));
+  grava(id, cifrar(chave, id, Buffer.from('0123456789')));
+  const entrar = (senha) => fetch(`${api}/entrar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ senha }) });
+  assert.equal((await fetch(`${api}/indice`)).status, 401);
+  assert.equal((await fetch(`${api}/arquivo/${'a'.repeat(24)}`)).status, 401);
+  assert.equal((await fetch(`${api}/indice`, { headers: { cookie: `pcbr_docs=${'ab'.repeat(32)}` } })).status, 401);
+  assert.equal((await fetch(`${URL}/cofre/pcbr-nacional/indice.bin`)).status, 404);
+  assert.equal((await entrar('errada')).status, 401);
+  assert.equal((await entrar({ a: 1 })).status, 401);
+  const ok = await entrar('ABCD efgh');
+  assert.equal(ok.status, 200);
+  const cookie = ok.headers.get('set-cookie');
+  assert.match(cookie, /HttpOnly/);
+  assert.match(cookie, /SameSite=Strict/);
+  const headers = { cookie: cookie.split(';')[0] };
+  assert.equal((await (await fetch(`${api}/indice`, { headers })).json()).assuntos.length, 1);
+  const pedaco = await fetch(`${api}/arquivo/${id}`, { headers: { ...headers, range: 'bytes=2-4' } });
+  assert.equal(pedaco.status, 206);
+  assert.equal(await pedaco.text(), '234');
+  for (let i = 0; i < 10; i++) await entrar('chute');
+  assert.equal((await entrar('abcd-efgh')).status, 429);
+});
+
+test('cofre: arquivo mexido ou trocado não abre, e só tem .bin no repositório', () => {
+  const chave = Buffer.alloc(32, 7);
+  const pacote = cifrar(chave, 'a', Buffer.from('oi'));
+  assert.equal(decifrar(chave, 'a', pacote).toString(), 'oi');
+  assert.throws(() => decifrar(chave, 'b', pacote));
+  pacote[pacote.length - 1] ^= 1;
+  assert.throws(() => decifrar(chave, 'a', pacote));
+  const nomes = fs.readdirSync(path.join(__dirname, '..', 'cofre', 'pcbr-nacional'));
+  assert.deepEqual(nomes.filter((n) => !/^(indice|chave|[0-9a-f]{24})\.bin$/.test(n)), []);
 });

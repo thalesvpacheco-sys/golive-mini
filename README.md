@@ -138,6 +138,22 @@ Não precisa mexer em Render, DNS nem LiveKit: sobe junto com a Toca.
 - Novo endereço desse tipo: copiar a pasta, trocar o `data-space` e incluir
   o nome em `SPACES` no `server.js`.
 
+### Docs e infos: /pcbr-nacional/docs
+
+Material interno atrás de uma senha só (sem perfil), aberto pelo link na
+entrada do PCBR. **Este repositório é público**: os arquivos ficam
+criptografados em `cofre/pcbr-nacional/` e quem abre é o `cofre.js`, depois
+da senha. O original nunca entra aqui.
+
+- Não precisa de variável no Render: a chave dos arquivos vai junto, trancada
+  com a senha. Por isso a senha é sorteada (16 letras e números): uma
+  curta daria pra descobrir por tentativa.
+- Mudar o conteúdo ou a senha: `COFRE_SENHA` no `.env` desta máquina e
+  `node tools/cofre.mjs <pasta>`. A pasta tem os arquivos e um `assuntos.json`.
+- Trocar a senha não protege o que já foi publicado: a versão antiga continua
+  no histórico do git e abre com a senha antiga.
+- O controle (andamento, pendências, anotações) fica no navegador de quem usa.
+
 ### Alternativa: VPS própria
 
 Se um dia quiserem sair do Render: uma VPS roda o app e o Caddy (HTTPS

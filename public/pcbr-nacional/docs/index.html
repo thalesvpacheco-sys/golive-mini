@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+<meta name="theme-color" content="#FFFFFF" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="referrer" content="no-referrer" />
+<title>PCBR · Docs e infos</title>
+<link rel="icon" href="/pcbr-nacional/logos/pcbr-preto.svg" type="image/svg+xml">
+<link rel="preload" href="/pcbr-nacional/fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/pcbr-nacional/tokens.css">
+<link rel="stylesheet" href="/pcbr-nacional/docs/docs.css">
+<script type="module" src="/pcbr-nacional/docs/docs.js"></script>
+</head>
+<body class="pc">
+<!-- Esta página é pública e não pode citar nada do conteúdo: tudo chega de
+     /pcbr-nacional/api/docs depois da senha (cofre.js). -->
+
+<main class="porta" id="porta" hidden>
+  <form class="porta__folha" id="form-senha">
+    <div class="porta__logos"><img src="/pcbr-nacional/logos/pcbr-preto.svg" alt="PCBR"><img src="/pcbr-nacional/logos/ujc-preto.svg" alt="UJC"></div>
+    <h1 class="pc-h1">Docs e infos</h1>
+    <div class="pc-field">
+      <label class="pc-label" for="senha">Senha</label>
+      <input class="pc-input" id="senha" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required aria-describedby="erro-senha">
+      <p class="porta__erro" id="erro-senha" role="alert"></p>
+    </div>
+    <button class="pc-btn pc-btn--primary pc-btn--lg" type="submit">Entrar<i data-icon="arrow-right"></i></button>
+    <a class="porta__voltar" href="/pcbr-nacional/">Voltar pra reunião</a>
+  </form>
+</main>
+
+<div class="docs" id="docs" hidden>
+  <header class="topo">
+    <a class="topo__logos" href="/pcbr-nacional/" aria-label="Ir pra reunião"><img src="/pcbr-nacional/logos/pcbr-preto.svg" alt=""><img src="/pcbr-nacional/logos/ujc-preto.svg" alt=""></a>
+    <div class="topo__id"><p class="topo__titulo">Docs e <em>infos</em></p><p class="topo__sub" id="titulo"></p></div>
+    <label class="sr-only" for="busca">Buscar nas transcrições e na conversa</label>
+    <input class="pc-input topo__busca" id="busca" type="search" placeholder="Buscar nos áudios e na conversa" autocomplete="off">
+    <button class="pc-btn pc-btn--ghost" type="button" id="sair"><i data-icon="log-out"></i>Sair</button>
+  </header>
+  <nav class="assuntos pc-scroll" id="assuntos" aria-label="Assuntos"></nav>
+  <main class="miolo pc-scroll" id="miolo" tabindex="-1"></main>
+  <aside class="controle pc-scroll" id="controle" aria-label="Controle"></aside>
+</div>
+</body>
+</html>

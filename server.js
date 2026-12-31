@@ -8,6 +8,7 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { AccessToken, RoomServiceClient } = require('livekit-server-sdk');
 const { Server } = require('socket.io');
+const { rotasDoCofre, ROTA: ROTA_COFRE } = require('./cofre');
 
 const PORT = process.env.PORT || 3000;
 const ROOM_ID_PATTERN = /^[a-zA-Z0-9_-]{1,40}$/;
@@ -79,6 +80,7 @@ app.use([...SPACES].map((space) => `/${space}`), (req, res, next) => {
   res.set('Content-Security-Policy', SPACE_CSP);
   next();
 });
+app.use(ROTA_COFRE, rotasDoCofre()); // docs do PCBR, com senha
 app.use(express.static(path.join(__dirname, 'public')));
 
 function isValidRoomId(roomId) {
