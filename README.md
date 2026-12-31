@@ -150,6 +150,7 @@ da senha. O original nunca entra aqui.
   curta daria pra descobrir por tentativa.
 - Mudar o conteúdo ou a senha: `COFRE_SENHA` no `.env` desta máquina e
   `node tools/cofre.mjs <pasta>`. A pasta tem os arquivos e um `assuntos.json`.
+  Com a mesma senha, só o que mudou é regravado.
 - Trocar a senha não protege o que já foi publicado: a versão antiga continua
   no histórico do git e abre com a senha antiga.
 - O controle (andamento, pendências, anotações) fica no navegador de quem usa.

@@ -41,7 +41,22 @@
   </header>
   <nav class="assuntos pc-scroll" id="assuntos" aria-label="Assuntos"></nav>
   <main class="miolo pc-scroll" id="miolo" tabindex="-1"></main>
+  <div class="player" id="player" role="group" aria-label="Tocando agora" hidden>
+    <button class="audio__play" type="button" id="player-botao"></button>
+    <div class="player__meio">
+      <p class="player__nome"><b id="player-nome"></b> <span id="player-quem"></span></p>
+      <input type="range" id="player-barra" min="0" max="1" step="0.1" value="0" aria-label="Posição do áudio">
+      <span class="player__tempo num" id="player-tempo"></span>
+    </div>
+    <button class="pc-btn pc-btn--secondary num" type="button" id="player-vel" aria-label="Velocidade">1x</button>
+    <button class="pc-btn pc-btn--ghost pc-btn--icon" type="button" id="player-fechar" aria-label="Fechar o player"><i data-icon="x"></i></button>
+  </div>
   <aside class="controle pc-scroll" id="controle" aria-label="Controle"></aside>
 </div>
+
+<dialog class="visor" id="visor" aria-labelledby="visor-nome">
+  <div class="visor__topo"><h2 id="visor-nome"></h2><a id="visor-baixar">Baixar</a><button class="pc-btn pc-btn--ghost pc-btn--icon" type="button" id="visor-fechar" aria-label="Fechar"><i data-icon="x"></i></button></div>
+  <div class="visor__corpo pc-scroll" id="visor-corpo"></div>
+</dialog>
 </body>
 </html>

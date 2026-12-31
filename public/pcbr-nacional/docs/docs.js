@@ -31,6 +31,8 @@ try { controle = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* sem a
 /* ---------- Senha ---------- */
 function mostrarPorta(erro = '') {
   dados = null;
+  pararSom();
+  if ($('visor').open) $('visor').close();
   $('docs').hidden = true;
   $('miolo').replaceChildren();
   $('porta').hidden = false;
@@ -180,6 +182,7 @@ function abrir(id, focar) {
   desenharControle();
   const a = dados.assuntos.find((x) => x.id === atual);
   $('miolo').replaceChildren(...(a ? telaAssunto(a) : atual === 'conversa' ? telaConversa() : telaGeral()));
+  atualizarSom();
   $('miolo').scrollTop = 0;
   if (!focar) return;
   $('miolo').focus({ preventScroll: true });
@@ -190,83 +193,231 @@ function abrir(id, focar) {
 /* ---------- Miolo ---------- */
 const lista = (tag, itens) => el(tag, { className: 'lista' }, itens.map((x) => el('li', {}, x)));
 const titulo = (t) => el('h1', { className: 'pc-h1' }, t);
-const tamanho = (n) => (n > 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.ceil(n / 1000)} KB`);
+const tempo = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const fonte = (f) => `${API}/arquivo/${f.id}`;
+const todos = () => dados.assuntos.flatMap((a) => a.arquivos);
+const desenho = (d) => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${d}</svg>`; return t.content; };
+const PLAY = '<path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2z"/>';
+const PAUSA = '<rect x="6" y="5" width="4.5" height="14" rx="1"/><rect x="13.5" y="5" width="4.5" height="14" rx="1"/>';
 
 function marcar(texto, busca) {
   const i = busca ? texto.toLowerCase().indexOf(busca.toLowerCase()) : -1;
   return i < 0 ? [texto] : [texto.slice(0, i), el('mark', {}, texto.slice(i, i + busca.length)), texto.slice(i + busca.length)];
 }
 
-function arquivo(f, busca) {
-  const src = `${API}/arquivo/${f.id}`;
-  const fala = f.transcricao && el('p', { className: 'arquivo__fala' }, marcar(f.transcricao, busca));
-  return el('article', { className: 'arquivo' },
-    el('div', { className: 'arquivo__topo' },
-      el('h3', { className: 'arquivo__nome' }, marcar(f.titulo, busca)),
-      el('a', { href: `${src}?baixar`, download: f.nome, ariaLabel: `Baixar ${f.titulo}` }, 'Baixar')),
-    el('p', { className: 'arquivo__info' }, [f.dia, tamanho(f.tamanho)].filter(Boolean).join(' · ')),
-    f.tipo === 'audio' && el('audio', { controls: true, preload: 'none', src }),
-    f.tipo === 'video' && el('video', { controls: true, preload: 'none', playsInline: true, src }),
-    f.tipo === 'imagem' && el('a', { href: src, target: '_blank', rel: 'noopener' }, el('img', { loading: 'lazy', alt: f.titulo, src })),
-    fala && (busca || f.transcricao.length < 420 ? fala : el('details', {}, el('summary', {}, 'Ler a transcrição'), fala)));
+/* Um player só: continua tocando enquanto a pessoa lê ou troca de assunto */
+const som = new Audio();
+som.preload = 'none';
+let tocando = null;
+function tocar(f) {
+  if (tocando?.id === f.id) return som.paused ? som.play().catch(() => {}) : som.pause();
+  tocando = f;
+  const vel = som.playbackRate;
+  som.src = fonte(f);
+  som.defaultPlaybackRate = vel;
+  som.playbackRate = vel;
+  $('player-nome').textContent = f.titulo;
+  $('player-quem').textContent = f.quem;
+  $('player').hidden = false;
+  document.body.classList.add('com-player');
+  som.play().catch(() => {}); // o erro de verdade chega no evento 'error'
+  atualizarSom();
+}
+function pararSom() {
+  som.pause();
+  som.removeAttribute('src');
+  tocando = null;
+  $('player').hidden = true;
+  document.body.classList.remove('com-player');
+  atualizarSom();
+}
+function atualizarSom() {
+  const ativo = tocando && !som.paused;
+  document.querySelectorAll('[data-som]').forEach((b) => {
+    const este = b.dataset.som === tocando?.id;
+    b.replaceChildren(desenho(este && ativo ? PAUSA : PLAY));
+    b.ariaLabel = `${este && ativo ? 'Pausar' : 'Ouvir'}: ${b.dataset.titulo}`;
+    b.closest('.audio').classList.toggle('is-atual', este);
+  });
+  $('player-botao').replaceChildren(desenho(ativo ? PAUSA : PLAY));
+  $('player-botao').ariaLabel = ativo ? 'Pausar' : 'Tocar';
+}
+function andarSom() {
+  if (!tocando || som.error) return;
+  const total = tocando.segundos || som.duration || 0;
+  $('player-barra').max = total;
+  $('player-barra').value = som.currentTime;
+  $('player-barra').setAttribute('aria-valuetext', `${tempo(som.currentTime)} de ${tempo(total)}`);
+  $('player-tempo').textContent = `${tempo(som.currentTime)} / ${tempo(total)}`;
+}
+['play', 'pause', 'ended'].forEach((e) => som.addEventListener(e, atualizarSom));
+['timeupdate', 'loadedmetadata', 'emptied'].forEach((e) => som.addEventListener(e, andarSom));
+som.addEventListener('error', () => { if (tocando) $('player-tempo').textContent = 'Este aparelho não conseguiu tocar. Leia a transcrição ou baixe.'; });
+$('player-botao').addEventListener('click', () => tocando && tocar(tocando));
+$('player-barra').addEventListener('input', (e) => { som.currentTime = Number(e.target.value); });
+$('player-vel').addEventListener('click', (e) => {
+  som.playbackRate = { 1: 1.5, 1.5: 2, 2: 1 }[som.playbackRate] || 1;
+  e.currentTarget.textContent = `${String(som.playbackRate).replace('.', ',')}x`;
+});
+$('player-fechar').addEventListener('click', pararSom);
+
+function audio(f, busca) {
+  const longa = !busca && f.transcricao.length > 190;
+  const fala = el('p', { className: `audio__fala${longa ? ' is-curta' : ''}` }, marcar(f.transcricao, busca));
+  return el('article', { className: 'audio' },
+    el('button', { type: 'button', className: 'audio__play', 'data-som': f.id, 'data-titulo': f.titulo, onclick: () => tocar(f) }, desenho(PLAY)),
+    el('div', { className: 'audio__corpo' },
+      el('h3', {}, marcar(f.titulo, busca)),
+      el('p', { className: 'audio__info num' }, `${f.quem} · ${f.dia} · ${tempo(f.segundos)}`),
+      fala,
+      el('div', { className: 'audio__acoes' },
+        longa && el('button', {
+          type: 'button', ariaExpanded: 'false',
+          onclick: (e) => { const curta = fala.classList.toggle('is-curta'); e.currentTarget.ariaExpanded = String(!curta); e.currentTarget.textContent = curta ? 'Ler tudo' : 'Ler menos'; },
+        }, 'Ler tudo'),
+        el('a', { href: `${fonte(f)}?baixar`, download: f.nome, ariaLabel: `Baixar: ${f.titulo}` }, 'Baixar'))));
+}
+
+function ver(f) {
+  const video = f.tipo === 'video';
+  if (video) som.pause();
+  $('visor-nome').textContent = f.titulo;
+  $('visor-baixar').href = `${fonte(f)}?baixar`;
+  $('visor-baixar').download = f.nome;
+  $('visor-corpo').replaceChildren(
+    video ? el('video', { src: fonte(f), controls: true, playsInline: true, autoplay: true }) : el('img', { src: fonte(f), alt: f.titulo }),
+    ...(f.transcricao ? [el('p', {}, f.transcricao)] : []));
+  $('visor').showModal();
+}
+$('visor').addEventListener('close', () => $('visor-corpo').replaceChildren());
+$('visor').addEventListener('click', (e) => { if (e.target === $('visor')) $('visor').close(); });
+$('visor-fechar').addEventListener('click', () => $('visor').close());
+
+const midia = (f, busca) => el('button', { type: 'button', className: 'midia', onclick: () => ver(f) },
+  el('span', { className: `midia__capa${f.tipo === 'video' ? ' midia__capa--video' : ''}` },
+    f.tipo === 'video' ? desenho(PLAY) : el('img', { src: fonte(f), alt: '', loading: 'lazy' })),
+  el('span', { className: 'midia__nome' }, marcar(f.titulo, busca)),
+  el('small', {}, `${f.tipo === 'video' ? 'Vídeo' : 'Imagem'}${f.dia ? ` · ${f.dia}` : ''}`));
+const grade = (fs, busca) => el('div', { className: 'midias' }, fs.map((f) => midia(f, busca)));
+
+function numeros(d) {
+  return el('div', { className: 'numeros' },
+    el('div', { className: 'numeros__linha' }, d.itens.map(([valor, legenda]) => el('p', { className: valor.length > 10 ? 'is-frase' : '' }, el('strong', { className: 'num' }, valor), legenda))),
+    el('p', { className: 'numeros__nota' }, d.nota));
 }
 
 function telaGeral() {
   return [
     titulo('Visão geral'),
-    el('table', { className: 'quadro' },
-      el('thead', {}, el('tr', {}, ['Assunto', 'Situação', 'Andamento', 'Falta'].map((t) => el('th', { scope: 'col' }, t)))),
-      el('tbody', {}, dados.assuntos.map((a) => el('tr', {},
-        el('td', {}, el('button', { type: 'button', onclick: () => abrir(a.id, true) }, a.nome)),
-        el('td', { 'data-nome': 'Situação' }, a.situacao),
-        el('td', { 'data-nome': 'Andamento' }, doAssunto(a.id).andamento),
-        el('td', { 'data-nome': 'Falta', className: 'num' }, String(faltam(a))))))),
-    el('h2', {}, 'O que não pode ir para post'), lista('ul', dados.naoPostar),
-    el('h2', {}, 'Sugestão de ordem'), lista('ol', dados.ordem),
-    el('h2', {}, 'Resumo para baixar'), ...dados.documentos.map((d) => arquivo(d)),
+    el('div', { className: 'frentes' }, dados.assuntos.filter((a) => a.destaque).map((a) => {
+      const total = pendencias(a).length;
+      const feitas = total - faltam(a);
+      return el('button', { type: 'button', className: 'frente', onclick: () => abrir(a.id, true) },
+        el('span', { className: 'frente__nome' }, a.nome, el('small', {}, a.situacao)),
+        el('span', { className: 'frente__dado num' }, a.destaque.itens.map(([v, legenda]) => el('span', { className: v.length > 10 ? 'is-frase' : '' }, v, el('small', {}, legenda)))),
+        el('span', { className: 'frente__falta' }, `Conseguido: ${feitas} de ${total}`,
+          el('span', { className: 'frente__barra' }, el('span', { style: `width:${total ? (feitas / total) * 100 : 0}%` }))));
+    })),
+    el('div', { className: 'lados' },
+      el('section', { className: 'bloco bloco--alerta' }, el('h2', {}, 'O que não pode ir para post'), lista('ul', dados.naoPostar)),
+      el('section', { className: 'bloco' }, el('h2', {}, 'Sugestão de ordem'), lista('ol', dados.ordem))),
+    ...dados.documentos.map((d) => el('p', { className: 'resumo' }, 'Pra ler fora daqui: ', el('a', { href: fonte(d), download: d.nome }, 'baixar o resumo em Word'))),
   ];
 }
 
 function telaAssunto(a) {
+  const escrito = a.temos.filter(([t]) => /^(Documentado|Escrito|Por escrito|Conta)/.test(t));
+  const falado = a.temos.filter((x) => !escrito.includes(x));
+  const bloco = (nome, itens) => itens.length > 0 && el('section', { className: 'bloco' }, el('h2', {}, nome),
+    el('dl', {}, itens.map(([t, d]) => el('div', {}, el('dt', {}, t), el('dd', {}, d)))));
+  const audios = a.arquivos.filter((f) => f.tipo === 'audio');
+  const vistos = a.arquivos.filter((f) => f.tipo !== 'audio');
+  const n = faltam(a);
   return [
     titulo(a.nome),
-    el('p', { className: 'situacao' }, el('span', { className: 'pc-faixa' }, a.situacao)),
-    a.temos.length > 0 && el('dl', { className: 'temos' }, a.temos.map(([t, d]) => el('div', {}, el('dt', {}, t), el('dd', {}, d)))),
-    el('h2', {}, 'Áudios, vídeos e prints'),
-    el('p', { className: 'pc-muted' }, 'A transcrição é automática e pode ter erro. Ouça antes de citar.'),
-    ...a.arquivos.map((f) => arquivo(f)),
+    el('div', { className: 'situacao' }, el('span', { className: 'pc-faixa' }, a.situacao),
+      n > 0 && el('button', { type: 'button', className: 'so-celular', onclick: () => $('controle').scrollIntoView({ behavior: 'smooth' }) }, `Ver o que falta (${n})`)),
+    a.destaque && numeros(a.destaque),
+    a.temos.length > 0 && el('div', { className: 'lados' }, bloco('Por escrito', escrito), bloco('Relatos e falas', falado)),
+    vistos.length > 0 && el('h2', { className: 'secao' }, 'Prints e vídeos'), vistos.length > 0 && grade(vistos),
+    audios.length > 0 && listaDeAudios(audios),
   ].filter(Boolean);
 }
 
-const todos = () => dados.assuntos.flatMap((a) => a.arquivos);
-function mensagem(m, busca) {
+function listaDeAudios(audios) {
+  const vozes = ['Sindicato', 'Evaldo', 'Grupo'].filter((v) => audios.some((f) => f.quem === v));
+  const caixa = el('div', { className: 'audios' });
+  const filtros = el('div', { className: 'filtros', role: 'group', ariaLabel: 'Quem fala' });
+  const mostrar = (voz) => {
+    const visiveis = audios.filter((f) => !voz || f.quem === voz);
+    caixa.replaceChildren(...visiveis.map((f) => audio(f)));
+    [...filtros.children].forEach((b) => { b.ariaPressed = String((b.dataset.voz || '') === voz); });
+    atualizarSom();
+  };
+  const opcao = (voz, nome, n) => el('button', { type: 'button', 'data-voz': voz, onclick: () => mostrar(voz) }, `${nome} (${n})`);
+  filtros.append(opcao('', 'Todos', audios.length), ...vozes.map((v) => opcao(v, v, audios.filter((f) => f.quem === v).length)));
+  mostrar('');
+  return el('section', {},
+    el('div', { className: 'secao secao--audios' }, el('h2', {}, 'Áudios'), vozes.length > 1 && filtros),
+    el('p', { className: 'pc-muted aviso' }, 'A transcrição é automática e pode ter erro. Ouça antes de citar.'), caixa);
+}
+
+// link vira link; o endereço comprido vira só o nome do site
+const comLinks = (texto) => texto.split(/(https?:\/\/\S+)/).map((p) => (/^https?:\/\//.test(p) && URL.canParse(p)
+  ? el('a', { href: p, target: '_blank', rel: 'noopener noreferrer' }, `Abrir link (${new URL(p).hostname.replace('www.', '')})`) : p));
+
+function mensagem(m, busca, seguida) {
   const f = m.arquivo && todos().find((x) => x.id === m.arquivo);
-  return el('div', { className: `msg${m.autor ? '' : ' msg--sistema'}` },
-    el('span', { className: 'msg__hora num' }, busca ? `${m.dia} ${m.hora}` : m.hora),
-    el('div', {}, m.autor && el('span', { className: 'msg__autor' }, m.autor), m.texto && el('p', {}, marcar(m.texto, busca)), f && !busca && arquivo(f)));
+  return el('div', { className: `msg${/^Evaldo/.test(m.autor || '') ? ' msg--evaldo' : ''}${seguida ? ' msg--seguida' : ''}` },
+    !seguida && el('p', { className: 'msg__autor' }, m.autor || 'Aviso do grupo'),
+    m.texto && el('p', { className: 'msg__texto' }, busca ? marcar(m.texto, busca) : comLinks(m.texto)),
+    f && (f.tipo === 'audio' ? audio(f) : midia(f)),
+    el('span', { className: 'msg__hora num' }, busca ? `${m.dia} ${m.hora}` : m.hora));
 }
 function telaConversa() {
-  let dia;
-  return [titulo('Conversa completa'), ...dados.conversa.flatMap((m) => {
-    const novo = m.dia !== dia && el('p', { className: 'dia' }, m.dia);
-    dia = m.dia;
-    return novo ? [novo, mensagem(m)] : [mensagem(m)];
-  })];
+  const dias = [...new Set(dados.conversa.map((m) => m.dia))];
+  const partes = dias.map((dia) => {
+    const secao = el('section', { className: 'dia' }, el('h2', {}, dia));
+    let avisos = [];
+    let anterior = null;
+    const fecharAvisos = () => {
+      if (avisos.length) secao.append(el('details', { className: 'avisos' }, el('summary', {}, avisos.length === 1 ? '1 aviso do grupo' : `${avisos.length} avisos do grupo`), avisos.map((m) => el('p', {}, `${m.hora} ${m.texto}`))));
+      avisos = [];
+    };
+    for (const m of dados.conversa.filter((x) => x.dia === dia)) {
+      if (!m.autor) { avisos.push(m); anterior = null; continue; }
+      fecharAvisos();
+      secao.append(mensagem(m, '', m.autor === anterior));
+      anterior = m.autor;
+    }
+    fecharAvisos();
+    return secao;
+  });
+  return [
+    titulo('Conversa completa'),
+    el('div', { className: 'filtros filtros--dias', role: 'group', ariaLabel: 'Ir para o dia' }, dias.map((d, i) => el('button', { type: 'button', onclick: () => partes[i].scrollIntoView({ behavior: 'smooth' }) }, d))),
+    ...partes,
+  ];
 }
 
 $('busca').addEventListener('input', () => {
   const busca = $('busca').value.trim();
   if (!busca) return abrir(atual);
   const q = simples(busca);
-  const arquivos = todos().filter((f) => simples(`${f.titulo} ${f.transcricao || ''}`).includes(q));
+  const achados = todos().filter((f) => simples(`${f.titulo} ${f.transcricao || ''}`).includes(q));
+  const audios = achados.filter((f) => f.tipo === 'audio');
+  const vistos = achados.filter((f) => f.tipo !== 'audio');
   const msgs = dados.conversa.filter((m) => m.texto && simples(m.texto).includes(q));
+  const parte = (nome, itens, corpo) => (itens.length ? [el('h2', { className: 'secao' }, `${nome} (${itens.length})`), corpo()] : []);
   desenharAssuntos();
   $('miolo').replaceChildren(
     titulo('Busca'),
-    ...(arquivos.length + msgs.length ? [] : [el('p', {}, `Nada com “${busca}”. Tente outra palavra.`)]),
-    ...(arquivos.length ? [el('h2', {}, `Arquivos (${arquivos.length})`), ...arquivos.map((f) => arquivo(f, busca))] : []),
-    ...(msgs.length ? [el('h2', {}, `Conversa (${msgs.length})`), ...msgs.map((m) => mensagem(m, busca))] : []),
+    ...(achados.length + msgs.length ? [] : [el('p', {}, `Nada com “${busca}”. Tente outra palavra.`)]),
+    ...parte('Áudios', audios, () => el('div', { className: 'audios' }, audios.map((f) => audio(f, busca)))),
+    ...parte('Prints e vídeos', vistos, () => grade(vistos, busca)),
+    ...parte('Conversa', msgs, () => el('div', { className: 'dia' }, msgs.map((m) => mensagem(m, busca)))),
   );
+  atualizarSom();
   $('miolo').scrollTop = 0;
 });
 

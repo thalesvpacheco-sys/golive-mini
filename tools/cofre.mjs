@@ -4,22 +4,26 @@
 //
 // Uso: node tools/cofre.mjs <pasta com o assuntos.json>
 // A senha vem de COFRE_SENHA (.env, só nesta máquina). Trocar a senha = trocar
-// no .env e rodar de novo: a chave dos arquivos é sorteada a cada vez.
+// no .env e rodar de novo. Com a mesma senha a chave é reaproveitada e só o que
+// mudou é regravado (senão cada texto corrigido somaria 32 MB no git).
 import 'dotenv/config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
-const { cifrar, trancarChave, PASTA } = createRequire(import.meta.url)('../cofre.js');
+const { cifrar, decifrar, trancarChave, destrancarChave, PASTA } = createRequire(import.meta.url)('../cofre.js');
 const origem = process.argv[2];
 const senha = process.env.COFRE_SENHA || '';
-const chave = crypto.randomBytes(32);
 // o cofre é público: senha curta dá pra descobrir por tentativa
 if (!origem || !/^([a-z2-9]{4}-){3}[a-z2-9]{4}$/.test(senha)) {
   console.error('Uso: node tools/cofre.mjs <pasta>, com COFRE_SENHA sorteada no .env (formato xxxx-xxxx-xxxx-xxxx)');
   process.exit(1);
 }
+
+const cadeado = path.join(PASTA, 'chave.bin');
+const antiga = fs.existsSync(cadeado) ? await destrancarChave(senha, fs.readFileSync(cadeado)) : null;
+const chave = antiga || crypto.randomBytes(32);
 
 const TIPOS = {
   '.opus': ['audio', 'audio/ogg'], '.mp4': ['video', 'video/mp4'],
@@ -36,23 +40,30 @@ const semTelefone = (texto) => texto.replace(/\+\d{2} \d{2} \d{4,5}-\d{4}/g, (te
   return semNome.get(tel);
 });
 
-fs.rmSync(PASTA, { recursive: true, force: true });
+if (!antiga) fs.rmSync(PASTA, { recursive: true, force: true });
 fs.mkdirSync(PASTA, { recursive: true });
 const porCaminho = new Map();
+
+// a última página do Ogg diz quantas amostras já tocaram (48 mil por segundo)
+const duracao = (ogg) => Math.round(Number(ogg.readBigInt64LE(ogg.lastIndexOf('OggS') + 6)) / 48000);
 
 function guardar(caminho) {
   const ext = path.extname(caminho);
   const [tipo, mime] = TIPOS[ext];
-  const id = crypto.createHmac('sha256', chave).update(caminho).digest('hex').slice(0, 24);
   const dados = fs.readFileSync(path.join(origem, caminho));
-  fs.writeFileSync(path.join(PASTA, `${id}.bin`), cifrar(chave, id, dados));
+  const id = crypto.createHmac('sha256', chave).update(caminho).digest('hex').slice(0, 24);
+  const destino = path.join(PASTA, `${id}.bin`);
+  const igual = fs.existsSync(destino) && decifrar(chave, id, fs.readFileSync(destino)).equals(dados);
+  if (!igual) fs.writeFileSync(destino, cifrar(chave, id, dados));
   const nome = path.basename(caminho, ext);
-  const [, titulo, dia] = nome.match(/^(?:\d+ )?(.*?)(?: \((\d\d-\d\d) \w+\))?$/);
+  const [, original, dia] = nome.match(/^(?:\d+ )?(.*?)(?: \((\d\d-\d\d) \w+\))?$/);
+  const titulo = base.titulos?.[original] || original;
+  const quem = tipo === 'audio' ? original.match(/^(Evaldo|Sindicato) /)?.[1] || 'Grupo' : undefined;
   const txt = `${caminho.slice(0, -ext.length)} - transcricao.txt`;
   let transcricao;
   // o começo do .txt é um cabeçalho (título, arquivo, aviso) até a linha vazia
   if (fs.existsSync(path.join(origem, txt))) transcricao = semTelefone(ler(txt).split('\n\n').slice(1).join('\n\n').trim());
-  const arquivo = { id, tipo, mime, titulo, nome: `${titulo}${ext}`, dia: dia?.replace('-', '/'), tamanho: dados.length, transcricao };
+  const arquivo = { id, tipo, mime, titulo, nome: `${original}${ext}`, quem, segundos: ext === '.opus' ? duracao(dados) : undefined, dia: dia?.replace('-', '/'), tamanho: dados.length, transcricao };
   porCaminho.set(caminho, arquivo);
   return arquivo;
 }
@@ -80,7 +91,9 @@ for (const msg of conversa) {
     .replace(/^.*\(arquivo anexado\)/m, '').replace(/[\u200e\u2068\u2069]/g, '')).trim();
 }
 
-fs.writeFileSync(path.join(PASTA, 'chave.bin'), await trancarChave(senha, chave));
+if (!antiga) fs.writeFileSync(cadeado, await trancarChave(senha, chave));
+const usados = new Set(['indice.bin', 'chave.bin', ...[...porCaminho.values()].map((f) => `${f.id}.bin`)]);
+for (const f of fs.readdirSync(PASTA)) if (!usados.has(f)) fs.rmSync(path.join(PASTA, f));
 const indice = {
   titulo: base.titulo, periodo: base.periodo, ordem: base.ordem, naoPostar: base.naoPostar,
   assuntos, documentos, conversa: conversa.filter((m) => m.texto || m.arquivo),

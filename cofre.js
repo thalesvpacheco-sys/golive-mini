@@ -124,4 +124,4 @@ function rotasDoCofre() {
   return rotas;
 }
 
-module.exports = { rotasDoCofre, cifrar, decifrar, trancarChave, PASTA, ROTA };
+module.exports = { rotasDoCofre, cifrar, decifrar, trancarChave, destrancarChave, PASTA, ROTA };
