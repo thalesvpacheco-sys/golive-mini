@@ -74,6 +74,15 @@ const assuntos = base.assuntos.map(({ pasta, ...resto }) => ({
 }));
 const documentos = base.documentos.map(guardar);
 
+// fonte da ficha: "28-12 WA0061" vira o arquivo; outro texto fica como está
+for (const a of assuntos) {
+  a.fichas = (a.fichas || []).map(({ fonte, faltas, ...ficha }, i) => {
+    const arquivo = [...porCaminho].find(([caminho]) => caminho.includes(`(${fonte})`))?.[1].id;
+    if (!arquivo && /WA\d+$/.test(fonte)) throw new Error(`Fonte de ficha não existe: ${fonte}`);
+    return { ...ficha, id: `${a.sigla}-${i + 1}`, num: i + 1, fonte: arquivo ? { arquivo } : { nome: fonte }, faltas: faltas.map((texto) => ({ texto })) };
+  });
+}
+
 const conversa = [];
 for (const linha of ler(base.conversa).split('\n')) {
   const m = linha.match(/^(\d\d\/\d\d)\/\d{4} (\d\d:\d\d) - (?:([^:]{1,60}): )?(.*)$/);

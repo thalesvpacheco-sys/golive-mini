@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-<meta name="theme-color" content="#FFFFFF" />
+<meta name="theme-color" content="#B3282D" />
 <meta name="robots" content="noindex, nofollow" />
 <meta name="referrer" content="no-referrer" />
 <title>PCBR · Docs e infos</title>
@@ -18,6 +18,7 @@
      /pcbr-nacional/api/docs depois da senha (cofre.js). -->
 
 <main class="porta" id="porta" hidden>
+  <img class="porta__figura" src="/pcbr-nacional/img/marx-engels.webp" alt="">
   <form class="porta__folha" id="form-senha">
     <div class="porta__logos"><img src="/pcbr-nacional/logos/pcbr-preto.svg" alt="PCBR"><img src="/pcbr-nacional/logos/ujc-preto.svg" alt="UJC"></div>
     <h1 class="pc-h1">Docs e infos</h1>
@@ -33,10 +34,13 @@
 
 <div class="docs" id="docs" hidden>
   <header class="topo">
-    <a class="topo__logos" href="/pcbr-nacional/" aria-label="Ir pra reunião"><img src="/pcbr-nacional/logos/pcbr-preto.svg" alt=""><img src="/pcbr-nacional/logos/ujc-preto.svg" alt=""></a>
+    <a class="topo__logos" href="/pcbr-nacional/" aria-label="Ir pra reunião"><img src="/pcbr-nacional/logos/pcbr-branco.svg" alt=""><img src="/pcbr-nacional/logos/ujc-branco.svg" alt=""></a>
+    <span class="topo__sep" aria-hidden="true"></span>
     <div class="topo__id"><p class="topo__titulo">Docs e <em>infos</em></p><p class="topo__sub" id="titulo"></p></div>
     <label class="sr-only" for="busca">Buscar nas transcrições e na conversa</label>
-    <input class="pc-input topo__busca" id="busca" type="search" placeholder="Buscar nos áudios e na conversa" autocomplete="off">
+    <span class="topo__busca"><i data-icon="search"></i><input class="pc-input" id="busca" type="search" placeholder="Buscar nos áudios e na conversa" autocomplete="off"></span>
+    <button class="pc-btn pc-btn--ghost" type="button" id="ver-fichario" aria-pressed="true" aria-controls="controle"><i data-icon="archive"></i>Fichário</button>
+    <a class="pc-btn pc-btn--ghost topo__reuniao" href="/pcbr-nacional/"><i data-icon="video"></i>Reunião</a>
     <button class="pc-btn pc-btn--ghost" type="button" id="sair"><i data-icon="log-out"></i>Sair</button>
   </header>
   <nav class="assuntos pc-scroll" id="assuntos" aria-label="Assuntos"></nav>
@@ -51,12 +55,36 @@
     <button class="pc-btn pc-btn--secondary num" type="button" id="player-vel" aria-label="Velocidade">1x</button>
     <button class="pc-btn pc-btn--ghost pc-btn--icon" type="button" id="player-fechar" aria-label="Fechar o player"><i data-icon="x"></i></button>
   </div>
-  <aside class="controle pc-scroll" id="controle" aria-label="Controle"></aside>
+  <aside class="controle pc-scroll" id="controle" aria-label="Fichário"></aside>
 </div>
 
+<div class="aviso-ficha" id="aviso" role="status" hidden></div>
+
 <dialog class="visor" id="visor" aria-labelledby="visor-nome">
-  <div class="visor__topo"><h2 id="visor-nome"></h2><a id="visor-baixar">Baixar</a><button class="pc-btn pc-btn--ghost pc-btn--icon" type="button" id="visor-fechar" aria-label="Fechar"><i data-icon="x"></i></button></div>
+  <div class="visor__topo"><h2 id="visor-nome"></h2><button class="link" type="button" id="visor-fichar"><i data-icon="stamp"></i>Fichar</button><a class="link" id="visor-baixar"><i data-icon="download"></i>Baixar</a><button class="pc-btn pc-btn--ghost pc-btn--icon" type="button" id="visor-fechar" aria-label="Fechar"><i data-icon="x"></i></button></div>
   <div class="visor__corpo pc-scroll" id="visor-corpo"></div>
+</dialog>
+
+<!-- criar ou mudar uma ficha -->
+<dialog class="visor visor--ficha" id="ficha" aria-labelledby="ficha-nome">
+  <form id="ficha-form">
+    <div class="visor__topo"><h2 id="ficha-nome"></h2><button class="pc-btn pc-btn--ghost pc-btn--icon" type="button" id="ficha-fechar" aria-label="Fechar sem guardar"><i data-icon="x"></i></button></div>
+    <div class="visor__corpo pc-scroll">
+      <fieldset id="ficha-frases-caixa"><legend>Toque nas frases que interessam</legend><div class="frases" id="ficha-frases"></div></fieldset>
+      <div class="pc-field"><label class="pc-label" for="ficha-assunto">Assunto</label><select id="ficha-assunto"></select></div>
+      <div class="pc-field"><label class="pc-label" for="ficha-texto">O que isso mostra?</label><textarea id="ficha-texto" rows="3" maxlength="400" required placeholder="Em uma frase, sem nome de ninguém"></textarea></div>
+      <fieldset><legend>Carimbo</legend><div class="carimbos" id="ficha-carimbos"></div></fieldset>
+      <div class="pc-field" id="ficha-motivo-caixa"><label class="pc-label" for="ficha-motivo">Por que não usar?</label><input class="pc-input" id="ficha-motivo" maxlength="200"></div>
+      <fieldset><legend>O que falta</legend><div id="ficha-faltas"></div><button class="link" type="button" id="ficha-mais"><i data-icon="plus"></i>Incluir pendência</button></fieldset>
+    </div>
+    <div class="visor__pe"><button class="link" type="button" id="ficha-apagar">Apagar ficha</button><button class="pc-btn pc-btn--primary" type="submit"><i data-icon="stamp"></i>Guardar ficha</button></div>
+  </form>
+</dialog>
+
+<dialog class="visor visor--ficha" id="roteiro" aria-labelledby="roteiro-nome">
+  <div class="visor__topo"><h2 id="roteiro-nome">Montar post</h2><button class="pc-btn pc-btn--ghost pc-btn--icon" type="button" id="roteiro-fechar" aria-label="Fechar"><i data-icon="x"></i></button></div>
+  <div class="visor__corpo"><p id="roteiro-aviso"></p><textarea id="roteiro-texto" rows="12" aria-label="Roteiro do post"></textarea></div>
+  <div class="visor__pe"><span></span><button class="pc-btn pc-btn--primary" type="button" id="roteiro-copiar"><i data-icon="copy"></i>Copiar roteiro</button></div>
 </dialog>
 </body>
 </html>

@@ -153,7 +153,8 @@ da senha. O original nunca entra aqui.
   Com a mesma senha, só o que mudou é regravado.
 - Trocar a senha não protege o que já foi publicado: a versão antiga continua
   no histórico do git e abre com a senha antiga.
-- O controle (andamento, pendências, anotações) fica no navegador de quem usa.
+- O fichário (fichas, carimbos, pendências, anotações) fica no navegador de
+  quem usa. As fichas iniciais vêm do `assuntos.json`.
 
 ### Alternativa: VPS própria
 
